@@ -1,0 +1,24 @@
+name: gps_tracker_app
+description: A foundation for a GPS-based vehicle tracking mobile app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: any
+  dio: any
+  go_router: any
+  flutter_secure_storage: any
+  flutter_map: any
+  latlong2: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
