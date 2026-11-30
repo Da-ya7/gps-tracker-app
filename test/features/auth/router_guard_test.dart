@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:gps_tracker_app/app/router.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
+
+void main() {
+  testWidgets('initializing state shows only the session loading screen',
+      (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+
+    expect(find.bySemanticsLabel('Checking saved session'), findsOneWidget);
+    expect(find.text('Welcome back'), findsNothing);
+    expect(find.text('You are signed in.'), findsNothing);
+  });
+
+  testWidgets('authenticated users are redirected away from login',
+      (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(_AuthenticatedController.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('You are signed in.'), findsOneWidget);
+
+    router.go('/login');
+    await tester.pumpAndSettle();
+
+    expect(find.text('You are signed in.'), findsOneWidget);
+    expect(find.text('Welcome back'), findsNothing);
+  });
+
+  testWidgets('unauthenticated users cannot access the protected session',
+      (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(_UnauthenticatedController.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    router.go('/session');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('You are signed in.'), findsNothing);
+  });
+}
+
+class _AuthenticatedController extends AuthController {
+  @override
+  AuthState build() =>
+      const AuthState(status: AuthStatus.authenticated);
+}
+
+class _UnauthenticatedController extends AuthController {
+  @override
+  AuthState build() =>
+      const AuthState(status: AuthStatus.unauthenticated);
+}

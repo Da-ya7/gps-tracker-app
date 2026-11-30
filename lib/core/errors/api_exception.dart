@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 enum ApiFailureKind {
   invalidCredentials,
+  invalidSession,
   inactiveAccount,
   validation,
   server,
@@ -26,9 +27,15 @@ class ApiException implements Exception {
     final statusCode = exception.response?.statusCode;
 
     if (statusCode == 401) {
-      return const ApiException(
-        kind: ApiFailureKind.invalidCredentials,
-        message: 'The email or password is incorrect.',
+      final isLoginRequest =
+          exception.requestOptions.uri.path.endsWith('/api/v1/auth/login');
+      return ApiException(
+        kind: isLoginRequest
+            ? ApiFailureKind.invalidCredentials
+            : ApiFailureKind.invalidSession,
+        message: isLoginRequest
+            ? 'The email or password is incorrect.'
+            : 'Your session is no longer valid. Please sign in again.',
         statusCode: 401,
       );
     }

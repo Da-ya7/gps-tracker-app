@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,13 +6,15 @@ import 'package:gps_tracker_app/core/errors/api_exception.dart';
 import 'package:gps_tracker_app/features/auth/data/auth_repository.dart';
 import 'package:gps_tracker_app/features/auth/data/login_response.dart';
 
+import '../../helpers/mock_http_client_adapter.dart';
+
 void main() {
   test('sends email and password to the backend login endpoint', () async {
     late RequestOptions request;
     final dio = _createDio((options) {
       request = options;
       return _jsonResponse({
-        'access_token': 'header.payload.signature',
+        'access_token': 'mock-access-token',
         'token_type': 'bearer',
       });
     });
@@ -39,7 +40,7 @@ void main() {
       () async {
     final dio = _createDio(
       (_) => _jsonResponse({
-        'access_token': 'header.payload.signature',
+        'access_token': 'mock-access-token',
         'token_type': 'bearer',
       }),
     );
@@ -50,7 +51,7 @@ void main() {
       password: 'sample-password',
     );
 
-    expect(result.accessToken, 'header.payload.signature');
+    expect(result.accessToken, 'mock-access-token');
     expect(result.tokenType, 'bearer');
   });
 
@@ -169,7 +170,7 @@ void main() {
   test('rejects a non-bearer token type', () {
     expect(
       () => LoginResponse.fromJson({
-        'access_token': 'header.payload.signature',
+        'access_token': 'mock-access-token',
         'token_type': 'basic',
       }),
       throwsA(isA<ApiException>()),
@@ -204,7 +205,7 @@ void main() {
 
 Dio _createDio(_ResponseHandler handler) {
   return Dio(BaseOptions(baseUrl: 'http://unit.test'))
-    ..httpClientAdapter = _MockHttpClientAdapter(handler);
+    ..httpClientAdapter = MockHttpClientAdapter(handler);
 }
 
 Future<void> _expectHttpFailure({
@@ -245,21 +246,3 @@ ResponseBody _jsonResponse(
 }
 
 typedef _ResponseHandler = ResponseBody Function(RequestOptions options);
-
-class _MockHttpClientAdapter implements HttpClientAdapter {
-  _MockHttpClientAdapter(this._handler);
-
-  final _ResponseHandler _handler;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    return _handler(options);
-  }
-
-  @override
-  void close({bool force = false}) {}
-}

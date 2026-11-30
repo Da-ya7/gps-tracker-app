@@ -1,12 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/application/auth_controller.dart';
+import '../features/auth/application/auth_state.dart';
+import '../features/auth/presentation/authenticated_session_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/session_error_screen.dart';
+import '../features/auth/presentation/session_loading_screen.dart';
 
-final GoRouter appRouter = GoRouter(
-  routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const LoginScreen(),
-    ),
-  ],
-);
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _AuthRouterRefresh();
+  ref.listen(authControllerProvider, (previous, next) {
+    refreshNotifier.refresh();
+  });
+
+  final router = GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: refreshNotifier,
+    redirect: (context, routeState) {
+      final authState = ref.read(authControllerProvider);
+      final location = routeState.matchedLocation;
+
+      switch (authState.status) {
+        case AuthStatus.initializing:
+        case AuthStatus.loggingOut:
+          return location == '/splash' ? null : '/splash';
+        case AuthStatus.authenticating:
+          return location == '/login' ? null : '/splash';
+        case AuthStatus.unauthenticated:
+          return location == '/login' ? null : '/login';
+        case AuthStatus.authenticated:
+          if (location == '/login' ||
+              location == '/splash' ||
+              location == '/session-error' ||
+              location == '/') {
+            return '/session';
+          }
+          return null;
+        case AuthStatus.error:
+          if (location == '/session-error' || location == '/login') {
+            return null;
+          }
+          return '/session-error';
+      }
+    },
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const SessionLoadingScreen(),
+      ),
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SessionLoadingScreen(),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/session-error',
+        builder: (context, state) => const SessionErrorScreen(),
+      ),
+      GoRoute(
+        path: '/session',
+        builder: (context, state) => const AuthenticatedSessionScreen(),
+      ),
+    ],
+  );
+
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
+  return router;
+});
+
+class _AuthRouterRefresh extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}

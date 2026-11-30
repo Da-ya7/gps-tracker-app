@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../application/login_controller.dart';
+import '../application/auth_controller.dart';
+import '../application/auth_state.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -16,6 +17,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _isPasswordVisible = false;
 
   @override
   void dispose() {
@@ -28,7 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-    await ref.read(loginControllerProvider.notifier).submit(
+    await ref.read(authControllerProvider.notifier).login(
           email: _emailController.text,
           password: _passwordController.text,
         );
@@ -36,7 +38,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final loginState = ref.watch(loginControllerProvider);
+    final authState = ref.watch(authControllerProvider);
+    final isLoading = authState.status == AuthStatus.authenticating;
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -126,7 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           TextFormField(
                             key: const Key('password-field'),
                             controller: _passwordController,
-                            obscureText: !loginState.isPasswordVisible,
+                            obscureText: !_isPasswordVisible,
                             textInputAction: TextInputAction.done,
                             autofillHints: const [AutofillHints.password],
                             onFieldSubmitted: (_) => _submit(),
@@ -134,14 +137,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               labelText: 'Password',
                               prefixIcon: const Icon(Icons.lock_outline),
                               suffixIcon: IconButton(
-                                tooltip: loginState.isPasswordVisible
+                                tooltip: _isPasswordVisible
                                     ? 'Hide password'
                                     : 'Show password',
-                                onPressed: () => ref
-                                    .read(loginControllerProvider.notifier)
-                                    .togglePasswordVisibility(),
+                                onPressed: () => setState(
+                                  () => _isPasswordVisible =
+                                      !_isPasswordVisible,
+                                ),
                                 icon: Icon(
-                                  loginState.isPasswordVisible
+                                  _isPasswordVisible
                                       ? Icons.visibility_off_outlined
                                       : Icons.visibility_outlined,
                                 ),
@@ -159,9 +163,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             height: 54,
                             child: FilledButton(
                               key: const Key('login-button'),
-                              onPressed:
-                                  loginState.isLoading ? null : _submit,
-                              child: loginState.isLoading
+                              onPressed: isLoading ? null : _submit,
+                              child: isLoading
                                   ? const SizedBox(
                                       width: 22,
                                       height: 22,
@@ -174,37 +177,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   : const Text('Log in'),
                             ),
                           ),
-                          if (loginState.message != null) ...[
+                          if (authState.message != null) ...[
                             const SizedBox(height: 16),
                             Container(
                               key: const Key('login-message'),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: loginState.isSuccess
-                                    ? colors.primaryContainer
-                                    : colors.errorContainer,
+                                color: colors.errorContainer,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Icon(
-                                    loginState.isSuccess
-                                        ? Icons.check_circle_outline
-                                        : Icons.error_outline,
+                                    Icons.error_outline,
                                     size: 20,
-                                    color: loginState.isSuccess
-                                        ? colors.onPrimaryContainer
-                                        : colors.onErrorContainer,
+                                    color: colors.onErrorContainer,
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      loginState.message!,
+                                      authState.message!,
                                       style: TextStyle(
-                                        color: loginState.isSuccess
-                                            ? colors.onPrimaryContainer
-                                            : colors.onErrorContainer,
+                                        color: colors.onErrorContainer,
                                       ),
                                     ),
                                   ),

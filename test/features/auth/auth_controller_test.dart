@@ -1,117 +1,382 @@
-import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gps_tracker_app/core/errors/api_exception.dart';
-import 'package:gps_tracker_app/features/auth/application/auth_providers.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
-import 'package:gps_tracker_app/features/auth/application/login_controller.dart';
-import 'package:gps_tracker_app/features/auth/data/auth_repository.dart';
-import 'package:gps_tracker_app/features/auth/data/login_response.dart';
+
+import '../../helpers/auth_test_harness.dart';
 
 void main() {
-  test('successful login stores the token in in-memory auth state', () async {
-    final repository = _FakeAuthRepository(
-      (_, __) async => const LoginResponse(
-        accessToken: 'header.payload.signature',
-        tokenType: 'bearer',
-      ),
+  test('no saved token starts as unauthenticated without an API call',
+      () async {
+    var requestCount = 0;
+    final harness = AuthTestHarness(
+      responseHandler: (_) {
+        requestCount++;
+        throw StateError('No request is expected without a token.');
+      },
     );
-    final container = _createContainer(repository);
-    addTearDown(container.dispose);
+    addTearDown(harness.dispose);
 
-    await container.read(loginControllerProvider.notifier).submit(
-          email: 'driver@example.com',
-          password: 'sample-password',
-        );
+    await harness.container
+        .read(authControllerProvider.notifier)
+        .restoreSession();
 
-    expect(container.read(authStateProvider).isAuthenticated, isTrue);
     expect(
-      container.read(authStateProvider).accessToken,
-      'header.payload.signature',
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.unauthenticated,
     );
-    expect(container.read(loginControllerProvider).isSuccess, isTrue);
-    expect(
-      container.read(loginControllerProvider).message,
-      'Signed in successfully.',
-    );
+    expect(requestCount, 0);
   });
 
-  test('failed login does not authenticate the user', () async {
-    final repository = _FakeAuthRepository(
-      (_, __) async => throw const ApiException(
-        kind: ApiFailureKind.invalidCredentials,
-        message: 'The email or password is incorrect.',
+  test('valid saved token restores the user from the backend profile',
+      () async {
+    final harness = AuthTestHarness(
+      storage: MemoryTokenStorage(token: 'stored-jwt'),
+      responseHandler: (_) => _userResponse(),
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container
+        .read(authControllerProvider.notifier)
+        .restoreSession();
+
+    final state = harness.container.read(authControllerProvider);
+    expect(state.status, AuthStatus.authenticated);
+    expect(state.currentUser?.id, 42);
+    expect(state.currentUser?.email, 'driver@example.com');
+    expect(state.currentUser?.name, 'Test Driver');
+    expect(state.currentUser?.isActive, isTrue);
+  });
+
+  test('expired token is deleted when the backend responds 401', () async {
+    final storage = MemoryTokenStorage(token: 'expired-jwt');
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) => _jsonResponse(
+        {'detail': 'Could not validate credentials'},
         statusCode: 401,
       ),
     );
-    final container = _createContainer(repository);
-    addTearDown(container.dispose);
+    addTearDown(harness.dispose);
 
-    await container.read(loginControllerProvider.notifier).submit(
+    await harness.container
+        .read(authControllerProvider.notifier)
+        .restoreSession();
+
+    expect(storage.token, isNull);
+    expect(storage.deleteCount, 1);
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.unauthenticated,
+    );
+  });
+
+  test('invalid token is deleted when the backend responds 401', () async {
+    final storage = MemoryTokenStorage(token: 'invalid-jwt');
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) => _jsonResponse(
+        {'detail': 'Could not validate credentials'},
+        statusCode: 401,
+      ),
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container
+        .read(authControllerProvider.notifier)
+        .restoreSession();
+
+    expect(storage.token, isNull);
+    expect(
+      harness.container.read(authControllerProvider).message,
+      'Your session expired. Please sign in again.',
+    );
+  });
+
+  test('backend connection failure preserves a possibly valid token',
+      () async {
+    final storage = MemoryTokenStorage(token: 'possibly-valid-jwt');
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (options) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        );
+      },
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container
+        .read(authControllerProvider.notifier)
+        .restoreSession();
+
+    expect(storage.token, 'possibly-valid-jwt');
+    expect(storage.deleteCount, 0);
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.error,
+    );
+    expect(
+      harness.container.read(authControllerProvider).message,
+      contains('Cannot reach the server'),
+    );
+  });
+
+  test('secure storage read failure shows an error without calling the API',
+      () async {
+    final storage = MemoryTokenStorage()..failRead = true;
+    var requestCount = 0;
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) {
+        requestCount++;
+        return _userResponse();
+      },
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container
+        .read(authControllerProvider.notifier)
+        .restoreSession();
+
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.error,
+    );
+    expect(
+      harness.container.read(authControllerProvider).message,
+      contains('Secure storage'),
+    );
+    expect(requestCount, 0);
+  });
+
+  test('successful login saves the backend access token securely',
+      () async {
+    final storage = MemoryTokenStorage();
+    late RequestOptions loginRequest;
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (options) {
+        loginRequest = options;
+        return _jsonResponse({
+          'access_token': 'mock-access-token',
+          'token_type': 'bearer',
+        });
+      },
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container.read(authControllerProvider.notifier).login(
           email: 'driver@example.com',
           password: 'sample-password',
         );
 
-    expect(container.read(authStateProvider).isAuthenticated, isFalse);
-    expect(container.read(loginControllerProvider).isSuccess, isFalse);
+    expect(storage.token, 'mock-access-token');
+    expect(storage.writeCount, 1);
+    expect(loginRequest.path, '/api/v1/auth/login');
     expect(
-      container.read(loginControllerProvider).message,
-      'The email or password is incorrect.',
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.authenticated,
     );
   });
 
-  test('ignores repeated submit while a login request is pending', () async {
-    final response = Completer<LoginResponse>();
-    final repository = _FakeAuthRepository((_, __) => response.future);
-    final container = _createContainer(repository);
-    addTearDown(container.dispose);
-    final controller = container.read(loginControllerProvider.notifier);
-
-    final firstRequest = controller.submit(
-      email: 'driver@example.com',
-      password: 'sample-password',
+  test('secure storage write failure does not authenticate the user',
+      () async {
+    final storage = MemoryTokenStorage()..failWrite = true;
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) => _jsonResponse({
+        'access_token': 'mock-access-token',
+        'token_type': 'bearer',
+      }),
     );
-    final secondRequest = controller.submit(
-      email: 'driver@example.com',
-      password: 'sample-password',
+    addTearDown(harness.dispose);
+
+    await harness.container.read(authControllerProvider.notifier).login(
+          email: 'driver@example.com',
+          password: 'sample-password',
+        );
+
+    final state = harness.container.read(authControllerProvider);
+    expect(storage.token, isNull);
+    expect(state.status, AuthStatus.unauthenticated);
+    expect(state.message, contains('securely save'));
+  });
+
+  test('logout deletes the stored token and clears user state', () async {
+    final storage = MemoryTokenStorage(token: 'saved-jwt');
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) => _userResponse(),
     );
+    addTearDown(harness.dispose);
+    final controller = harness.container.read(authControllerProvider.notifier);
 
-    expect(repository.calls, 1);
-    expect(container.read(loginControllerProvider).isLoading, isTrue);
+    await controller.restoreSession();
+    await controller.logout();
 
-    response.complete(
-      const LoginResponse(
-        accessToken: 'header.payload.signature',
-        tokenType: 'bearer',
+    final state = harness.container.read(authControllerProvider);
+    expect(storage.token, isNull);
+    expect(storage.deleteCount, 1);
+    expect(state.status, AuthStatus.unauthenticated);
+    expect(state.currentUser, isNull);
+  });
+
+  test('protected profile request attaches the stored Bearer token',
+      () async {
+    final storage = MemoryTokenStorage(token: 'stored-jwt');
+    late RequestOptions request;
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (options) {
+        request = options;
+        return _userResponse();
+      },
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container
+        .read(authRepositoryProvider)
+        .getCurrentUser();
+
+    expect(request.headers['Authorization'], 'Bearer stored-jwt');
+  });
+
+  test('public login request does not receive a previously stored token',
+      () async {
+    final storage = MemoryTokenStorage(token: 'old-jwt');
+    late RequestOptions request;
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (options) {
+        request = options;
+        return _jsonResponse({
+          'access_token': 'new-jwt',
+          'token_type': 'bearer',
+        });
+      },
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container.read(authRepositoryProvider).login(
+          email: 'driver@example.com',
+          password: 'sample-password',
+        );
+
+    expect(
+      request.headers.keys.any(
+        (key) => key.toLowerCase() == 'authorization',
       ),
+      isFalse,
     );
-    await Future.wait([firstRequest, secondRequest]);
+    expect(storage.readCount, 0);
+  });
 
-    expect(repository.calls, 1);
-    expect(container.read(authStateProvider).isAuthenticated, isTrue);
+  test('simultaneous protected 401 responses invalidate once', () async {
+    var requestCount = 0;
+    final storage = MemoryTokenStorage(token: 'stored-jwt');
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) {
+        requestCount++;
+        if (requestCount == 1) return _userResponse();
+        return _jsonResponse(
+          {'detail': 'Could not validate credentials'},
+          statusCode: 401,
+        );
+      },
+    );
+    addTearDown(harness.dispose);
+    final controller = harness.container.read(authControllerProvider.notifier);
+    final repository = harness.container.read(authRepositoryProvider);
+    await controller.restoreSession();
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.authenticated,
+    );
+
+    await Future.wait<void>([
+      expectLater(
+        repository.getCurrentUser(),
+        throwsA(isA<ApiException>()),
+      ),
+      expectLater(
+        repository.getCurrentUser(),
+        throwsA(isA<ApiException>()),
+      ),
+    ]);
+
+    expect(storage.deleteCount, 1);
+    expect(storage.token, isNull);
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.unauthenticated,
+    );
+  });
+
+  test('malformed current-user response does not restore a session',
+      () async {
+    final storage = MemoryTokenStorage(token: 'saved-jwt');
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) => _jsonResponse({'email': 'driver@example.com'}),
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container
+        .read(authControllerProvider.notifier)
+        .restoreSession();
+
+    expect(storage.token, 'saved-jwt');
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.error,
+    );
+  });
+
+  test('secure storage failure during logout blocks authenticated state',
+      () async {
+    final storage = MemoryTokenStorage(token: 'saved-jwt')..failDelete = true;
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (_) => _userResponse(),
+    );
+    addTearDown(harness.dispose);
+    final controller = harness.container.read(authControllerProvider.notifier);
+    await controller.restoreSession();
+
+    await controller.logout();
+
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.error,
+    );
+    expect(
+      harness.container.read(authControllerProvider).isAuthenticated,
+      isFalse,
+    );
   });
 }
 
-ProviderContainer _createContainer(AuthRepository repository) {
-  return ProviderContainer(
-    overrides: [authRepositoryProvider.overrideWithValue(repository)],
+ResponseBody _userResponse() => _jsonResponse({
+      'id': 42,
+      'email': 'driver@example.com',
+      'name': 'Test Driver',
+      'is_active': true,
+      'created_at': '2026-01-02T03:04:05Z',
+    });
+
+ResponseBody _jsonResponse(
+  Map<String, Object?> body, {
+  int statusCode = 200,
+}) {
+  return ResponseBody.fromString(
+    jsonEncode(body),
+    statusCode,
+    headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
   );
-}
-
-class _FakeAuthRepository extends AuthRepository {
-  _FakeAuthRepository(this._handler) : super(Dio());
-
-  final Future<LoginResponse> Function(String email, String password) _handler;
-  int calls = 0;
-
-  @override
-  Future<LoginResponse> login({
-    required String email,
-    required String password,
-  }) {
-    calls++;
-    return _handler(email, password);
-  }
 }

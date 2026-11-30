@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gps_tracker_app/app/app.dart';
 import 'package:gps_tracker_app/core/errors/api_exception.dart';
-import 'package:gps_tracker_app/features/auth/application/auth_providers.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
 import 'package:gps_tracker_app/features/auth/data/auth_repository.dart';
 import 'package:gps_tracker_app/features/auth/data/login_response.dart';
+
+import 'helpers/auth_test_harness.dart';
 
 void main() {
   Future<void> enterValidForm(WidgetTester tester) async {
@@ -36,12 +38,15 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
           if (repository != null)
             authRepositoryProvider.overrideWithValue(repository),
         ],
         child: const GpsTrackerApp(),
       ),
     );
+    await tester.pump();
+    await tester.pump();
   }
 
   testWidgets('login screen renders its branding and welcome message',

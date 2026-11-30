@@ -1,21 +1,24 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../data/current_user.dart';
 
-final authStateProvider =
-    NotifierProvider<AuthStateController, AuthState>(AuthStateController.new);
-
-class AuthState {
-  const AuthState({this.accessToken});
-
-  final String? accessToken;
-
-  bool get isAuthenticated => accessToken != null;
+enum AuthStatus {
+  initializing,
+  unauthenticated,
+  authenticating,
+  authenticated,
+  loggingOut,
+  error,
 }
 
-class AuthStateController extends Notifier<AuthState> {
-  @override
-  AuthState build() => const AuthState();
+class AuthState {
+  const AuthState({
+    this.status = AuthStatus.initializing,
+    this.currentUser,
+    this.message,
+  });
 
-  void setAuthenticated(String accessToken) {
-    state = AuthState(accessToken: accessToken);
-  }
+  final AuthStatus status;
+  final CurrentUser? currentUser;
+  final String? message;
+
+  bool get isAuthenticated => status == AuthStatus.authenticated;
 }
