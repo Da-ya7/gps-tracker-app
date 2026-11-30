@@ -9,7 +9,6 @@ import 'package:gps_tracker_app/features/dashboard/application/dashboard_provide
 import 'package:gps_tracker_app/features/vehicle/data/vehicle_repository.dart';
 
 import '../../helpers/auth_test_harness.dart';
-import '../../helpers/mock_http_client_adapter.dart';
 
 void main() {
   test('requests the assigned vehicle with the stored bearer token',

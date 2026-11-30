@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/api_exception.dart';
 import '../../auth/application/auth_controller.dart';
@@ -62,6 +63,12 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
+                FilledButton.icon(
+                  onPressed: () => context.push('/route-details'),
+                  icon: const Icon(Icons.alt_route),
+                  label: const Text('View assigned route'),
+                ),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: authState.status == AuthStatus.loggingOut
                       ? null

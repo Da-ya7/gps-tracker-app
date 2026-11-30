@@ -56,7 +56,7 @@ void main() {
     expect(find.text('Welcome back'), findsNothing);
   });
 
-  testWidgets('unauthenticated users cannot access the protected session',
+  testWidgets('unauthenticated users cannot access protected routes',
       (tester) async {
     final container = ProviderContainer(
       overrides: [
@@ -74,7 +74,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    router.go('/session');
+    router.go('/route-details');
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome back'), findsOneWidget);
