@@ -102,6 +102,7 @@ class AuthController extends Notifier<AuthState> {
     if (state.status == AuthStatus.authenticating) return;
 
     state = const AuthState(status: AuthStatus.authenticating);
+    var tokenSaved = false;
     try {
       final LoginResponse response =
           await ref.read(authRepositoryProvider).login(
@@ -109,12 +110,33 @@ class AuthController extends Notifier<AuthState> {
                 password: password,
               );
       await ref.read(tokenStorageProvider).writeToken(response.accessToken);
-      state = const AuthState(status: AuthStatus.authenticated);
-    } on ApiException catch (exception) {
+      tokenSaved = true;
+
+      final currentUser =
+          await ref.read(authRepositoryProvider).getCurrentUser();
+      if (!currentUser.isActive) {
+        await _discardInvalidToken();
+        return;
+      }
+
       state = AuthState(
-        status: AuthStatus.unauthenticated,
-        message: exception.message,
+        status: AuthStatus.authenticated,
+        currentUser: currentUser,
       );
+    } on ApiException catch (exception) {
+      if (tokenSaved && exception.statusCode == 401) {
+        await _discardInvalidToken();
+      } else if (tokenSaved) {
+        state = AuthState(
+          status: AuthStatus.error,
+          message: exception.message,
+        );
+      } else {
+        state = AuthState(
+          status: AuthStatus.unauthenticated,
+          message: exception.message,
+        );
+      }
     } on TokenStorageException {
       state = const AuthState(
         status: AuthStatus.unauthenticated,

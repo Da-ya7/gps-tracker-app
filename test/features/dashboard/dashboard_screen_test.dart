@@ -1,0 +1,169 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gps_tracker_app/app/theme.dart';
+import 'package:gps_tracker_app/core/errors/api_exception.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
+import 'package:gps_tracker_app/features/auth/data/current_user.dart';
+import 'package:gps_tracker_app/features/dashboard/application/dashboard_providers.dart';
+import 'package:gps_tracker_app/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:gps_tracker_app/features/vehicle/data/assigned_vehicle.dart';
+import 'package:gps_tracker_app/features/vehicle/data/vehicle_repository.dart';
+
+void main() {
+  testWidgets('shows a loading state while the vehicle request is pending',
+      (tester) async {
+    final request = Completer<AssignedVehicle?>();
+    await _pumpDashboard(
+      tester,
+      repository: _FakeVehicleRepository(() => request.future),
+    );
+
+    expect(find.bySemanticsLabel('Loading assigned vehicle'), findsOneWidget);
+    request.complete(null);
+  });
+
+  testWidgets('displays the authenticated user and assigned vehicle',
+      (tester) async {
+    await _pumpDashboard(
+      tester,
+      repository: _FakeVehicleRepository(
+        () async => const AssignedVehicle(
+          id: 7,
+          code: 'BUS-7',
+          plate: 'ABC-123',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Test Driver'), findsOneWidget);
+    expect(find.text('driver@example.com'), findsOneWidget);
+    expect(find.text('ABC-123'), findsOneWidget);
+    expect(find.text('BUS-7'), findsOneWidget);
+  });
+
+  testWidgets('shows a clear empty state when no vehicle is assigned',
+      (tester) async {
+    await _pumpDashboard(
+      tester,
+      repository: _FakeVehicleRepository(() async => null),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No vehicle is currently assigned to your account.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows an API error and retries the vehicle request',
+      (tester) async {
+    var requestCount = 0;
+    await _pumpDashboard(
+      tester,
+      repository: _FakeVehicleRepository(() async {
+        requestCount++;
+        if (requestCount == 1) {
+          throw const ApiException(
+            kind: ApiFailureKind.connection,
+            message: 'Cannot reach the server.',
+          );
+        }
+        return const AssignedVehicle(
+          id: 7,
+          code: 'BUS-7',
+          plate: 'ABC-123',
+        );
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cannot reach the server.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(requestCount, 2);
+    expect(find.text('ABC-123'), findsOneWidget);
+  });
+
+  testWidgets('logout button calls the existing authentication logout',
+      (tester) async {
+    final container = await _pumpDashboard(
+      tester,
+      repository: _FakeVehicleRepository(() async => null),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+
+    final controller = container.read(authControllerProvider.notifier)
+        as _DashboardAuthController;
+    expect(controller.logoutCalled, isTrue);
+    expect(
+      container.read(authControllerProvider).status,
+      AuthStatus.unauthenticated,
+    );
+  });
+}
+
+Future<ProviderContainer> _pumpDashboard(
+  WidgetTester tester, {
+  required VehicleRepository repository,
+}) async {
+  final container = ProviderContainer(
+    overrides: [
+      authControllerProvider.overrideWith(_DashboardAuthController.new),
+      vehicleRepositoryProvider.overrideWithValue(repository),
+    ],
+  );
+  addTearDown(container.dispose);
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: AppTheme.light,
+        home: const DashboardScreen(),
+      ),
+    ),
+  );
+  await tester.pump();
+  return container;
+}
+
+class _DashboardAuthController extends AuthController {
+  bool logoutCalled = false;
+
+  @override
+  AuthState build() => AuthState(
+        status: AuthStatus.authenticated,
+        currentUser: CurrentUser(
+          id: 42,
+          email: 'driver@example.com',
+          name: 'Test Driver',
+          isActive: true,
+          createdAt: DateTime.utc(2026, 1, 2),
+        ),
+      );
+
+  @override
+  Future<void> logout() async {
+    logoutCalled = true;
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+}
+
+class _FakeVehicleRepository implements VehicleRepository {
+  _FakeVehicleRepository(this._fetch);
+
+  final Future<AssignedVehicle?> Function() _fetch;
+
+  @override
+  Future<AssignedVehicle?> getAssignedVehicle() => _fetch();
+}

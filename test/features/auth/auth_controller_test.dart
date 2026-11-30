@@ -161,11 +161,14 @@ void main() {
     final harness = AuthTestHarness(
       storage: storage,
       responseHandler: (options) {
-        loginRequest = options;
-        return _jsonResponse({
-          'access_token': 'mock-access-token',
-          'token_type': 'bearer',
-        });
+        if (options.path == '/api/v1/auth/login') {
+          loginRequest = options;
+          return _jsonResponse({
+            'access_token': 'mock-access-token',
+            'token_type': 'bearer',
+          });
+        }
+        return _userResponse();
       },
     );
     addTearDown(harness.dispose);
@@ -181,6 +184,10 @@ void main() {
     expect(
       harness.container.read(authControllerProvider).status,
       AuthStatus.authenticated,
+    );
+    expect(
+      harness.container.read(authControllerProvider).currentUser?.name,
+      'Test Driver',
     );
   });
 
@@ -205,6 +212,38 @@ void main() {
     expect(storage.token, isNull);
     expect(state.status, AuthStatus.unauthenticated);
     expect(state.message, contains('securely save'));
+  });
+
+  test('profile connection failure after login preserves the saved token',
+      () async {
+    final storage = MemoryTokenStorage();
+    final harness = AuthTestHarness(
+      storage: storage,
+      responseHandler: (options) {
+        if (options.path == '/api/v1/auth/login') {
+          return _jsonResponse({
+            'access_token': 'mock-access-token',
+            'token_type': 'bearer',
+          });
+        }
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        );
+      },
+    );
+    addTearDown(harness.dispose);
+
+    await harness.container.read(authControllerProvider.notifier).login(
+          email: 'driver@example.com',
+          password: 'sample-password',
+        );
+
+    expect(storage.token, 'mock-access-token');
+    expect(
+      harness.container.read(authControllerProvider).status,
+      AuthStatus.error,
+    );
   });
 
   test('logout deletes the stored token and clears user state', () async {

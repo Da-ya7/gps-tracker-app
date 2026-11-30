@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:gps_tracker_app/app/router.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
+import 'package:gps_tracker_app/features/dashboard/application/dashboard_providers.dart';
+import 'package:gps_tracker_app/features/vehicle/data/assigned_vehicle.dart';
+import 'package:gps_tracker_app/features/vehicle/data/vehicle_repository.dart';
 
 void main() {
   testWidgets('initializing state shows only the session loading screen',
@@ -30,6 +33,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         authControllerProvider.overrideWith(_AuthenticatedController.new),
+        vehicleRepositoryProvider.overrideWithValue(_EmptyVehicleRepository()),
       ],
     );
     addTearDown(container.dispose);
@@ -43,12 +47,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('You are signed in.'), findsOneWidget);
+    expect(find.text('Vehicle dashboard'), findsOneWidget);
 
     router.go('/login');
     await tester.pumpAndSettle();
 
-    expect(find.text('You are signed in.'), findsOneWidget);
+    expect(find.text('Vehicle dashboard'), findsOneWidget);
     expect(find.text('Welcome back'), findsNothing);
   });
 
@@ -88,4 +92,9 @@ class _UnauthenticatedController extends AuthController {
   @override
   AuthState build() =>
       const AuthState(status: AuthStatus.unauthenticated);
+}
+
+class _EmptyVehicleRepository implements VehicleRepository {
+  @override
+  Future<AssignedVehicle?> getAssignedVehicle() async => null;
 }
