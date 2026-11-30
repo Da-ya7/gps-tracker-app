@@ -1,7 +1,14 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gps_tracker_app/app/app.dart';
+import 'package:gps_tracker_app/core/errors/api_exception.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_providers.dart';
+import 'package:gps_tracker_app/features/auth/data/auth_repository.dart';
+import 'package:gps_tracker_app/features/auth/data/login_response.dart';
 
 void main() {
   Future<void> enterValidForm(WidgetTester tester) async {
@@ -22,9 +29,18 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> pumpLoginApp(WidgetTester tester) async {
+  Future<void> pumpLoginApp(
+    WidgetTester tester, {
+    AuthRepository? repository,
+  }) async {
     await tester.pumpWidget(
-      const ProviderScope(child: GpsTrackerApp()),
+      ProviderScope(
+        overrides: [
+          if (repository != null)
+            authRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const GpsTrackerApp(),
+      ),
     );
   }
 
@@ -116,28 +132,36 @@ void main() {
     expect(find.text('Please enter your password.'), findsOneWidget);
   });
 
-  testWidgets('submission only shows the Phase 3 notice, not success',
+  testWidgets('submission shows a connection error without claiming success',
       (tester) async {
-    await pumpLoginApp(tester);
+    final request = Completer<LoginResponse>();
+    final repository = _PendingAuthRepository(request);
+    await pumpLoginApp(tester, repository: repository);
     await enterValidForm(tester);
 
     await tapLogin(tester);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Logged in successfully'), findsNothing);
+    expect(find.text('Signed in successfully.'), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 600));
-
-    expect(
-      find.text('Backend authentication will be connected in Phase 3.'),
-      findsOneWidget,
+    request.completeError(
+      const ApiException(
+        kind: ApiFailureKind.connection,
+        message: 'Cannot reach the server.',
+      ),
     );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Cannot reach the server.'), findsOneWidget);
+    expect(find.text('Signed in successfully.'), findsNothing);
     expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Logged in successfully'), findsNothing);
   });
 
   testWidgets('login button is disabled while submission is loading',
       (tester) async {
-    await pumpLoginApp(tester);
+    final request = Completer<LoginResponse>();
+    final repository = _PendingAuthRepository(request);
+    await pumpLoginApp(tester, repository: repository);
     await enterValidForm(tester);
 
     await tapLogin(tester);
@@ -148,4 +172,18 @@ void main() {
     expect(button.onPressed, isNull);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
+}
+
+class _PendingAuthRepository extends AuthRepository {
+  _PendingAuthRepository(this._response) : super(Dio());
+
+  final Completer<LoginResponse> _response;
+
+  @override
+  Future<LoginResponse> login({
+    required String email,
+    required String password,
+  }) {
+    return _response.future;
+  }
 }

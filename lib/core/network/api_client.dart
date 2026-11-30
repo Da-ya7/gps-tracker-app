@@ -8,6 +8,7 @@ class ApiClient {
           BaseOptions(
             baseUrl: baseUrl,
             connectTimeout: ApiConfig.connectionTimeout,
+            sendTimeout: ApiConfig.sendTimeout,
             receiveTimeout: ApiConfig.receiveTimeout,
             headers: const {
               'Accept': 'application/json',

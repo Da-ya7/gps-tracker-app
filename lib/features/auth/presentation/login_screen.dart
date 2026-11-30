@@ -28,7 +28,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-    await ref.read(loginControllerProvider.notifier).submit();
+    await ref.read(loginControllerProvider.notifier).submit(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
   }
 
   @override
@@ -177,23 +180,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               key: const Key('login-message'),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: colors.primaryContainer,
+                                color: loginState.isSuccess
+                                    ? colors.primaryContainer
+                                    : colors.errorContainer,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Icon(
-                                    Icons.info_outline,
+                                    loginState.isSuccess
+                                        ? Icons.check_circle_outline
+                                        : Icons.error_outline,
                                     size: 20,
-                                    color: colors.onPrimaryContainer,
+                                    color: loginState.isSuccess
+                                        ? colors.onPrimaryContainer
+                                        : colors.onErrorContainer,
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
                                       loginState.message!,
                                       style: TextStyle(
-                                        color: colors.onPrimaryContainer,
+                                        color: loginState.isSuccess
+                                            ? colors.onPrimaryContainer
+                                            : colors.onErrorContainer,
                                       ),
                                     ),
                                   ),
