@@ -1,16 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
+import '../../app/widgets/trackline_components.dart';
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('GPS Vehicle Tracker'),
-        centerTitle: false,
+      backgroundColor: AppColors.surface,
+      appBar: const TrackLineAppBar(
+        title: 'GPS Vehicle Tracker',
+        showBrandMark: true,
       ),
       body: SafeArea(
         child: Center(
@@ -21,67 +25,57 @@ class HomeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Icon(
-                      Icons.directions_car_filled_rounded,
-                      size: 34,
-                      color: colors.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
+                  const TrackLineBrandMark(size: 64),
+                  const SizedBox(height: 24),
                   Text(
                     'Welcome to your\nvehicle tracker',
-                    style: Theme.of(context).textTheme.headlineMedium,
+                    style: textTheme.headlineLarge,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     'A simple place to get started. Your vehicle information '
                     'and tracking tools will be available here.',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
-                  const SizedBox(height: 28),
-                  Card(
-                    elevation: 0,
-                    color: colors.surface,
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
+                  const SizedBox(height: 24),
+                  TrackLineCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.liveTint,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
                             Icons.location_searching_rounded,
-                            color: colors.primary,
+                            color: AppColors.primary,
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Tracking is coming soon',
-                                  style:
-                                      Theme.of(context).textTheme.titleLarge,
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Vehicle tracking features will be available '
-                                  'in an upcoming phase.',
-                                  style:
-                                      Theme.of(context).textTheme.bodyMedium,
-                                ),
-                              ],
-                            ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tracking is coming soon',
+                                style: textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Vehicle tracking features will be available '
+                                'in an upcoming phase.',
+                                style: textTheme.bodyMedium,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

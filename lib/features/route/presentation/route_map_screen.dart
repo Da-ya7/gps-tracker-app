@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/trackline_components.dart';
 import '../../../core/errors/api_exception.dart';
+import '../../tracking/application/vehicle_tracking_provider.dart';
+import '../../tracking/data/vehicle_location.dart';
 import '../application/route_map_data.dart';
 import '../application/route_providers.dart';
 import '../data/assigned_route.dart';
-import '../../tracking/application/vehicle_tracking_provider.dart';
-import '../../tracking/data/vehicle_location.dart';
 
 class RouteMapScreen extends ConsumerWidget {
   const RouteMapScreen({
@@ -24,8 +26,9 @@ class RouteMapScreen extends ConsumerWidget {
     final routeState = ref.watch(assignedRouteProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
+      backgroundColor: AppColors.surface,
+      appBar: TrackLineAppBar(
+        leading: TrackLineBackButton(
           tooltip: 'Back to route details',
           onPressed: () {
             if (context.canPop()) {
@@ -34,9 +37,8 @@ class RouteMapScreen extends ConsumerWidget {
               context.go('/route-details');
             }
           },
-          icon: const Icon(Icons.arrow_back),
         ),
-        title: const Text('Assigned route map'),
+        title: 'Assigned route map',
       ),
       body: SafeArea(
         child: routeState.when(
@@ -91,17 +93,12 @@ class _MapError extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: TrackLineErrorBanner(
+            message: message,
+            onRetry: onRetry,
+          ),
         ),
       ),
     );
@@ -116,9 +113,12 @@ class _NoAssignedRoute extends StatelessWidget {
     return const Center(
       child: Padding(
         padding: EdgeInsets.all(24),
-        child: Text(
-          'No route is currently assigned to your account.',
-          textAlign: TextAlign.center,
+        child: TrackLineCard(
+          padding: EdgeInsets.all(20),
+          child: Text(
+            'No route is currently assigned to your account.',
+            textAlign: TextAlign.center,
+          ),
         ),
       ),
     );
@@ -133,9 +133,12 @@ class _NoValidCoordinates extends StatelessWidget {
     return const Center(
       child: Padding(
         padding: EdgeInsets.all(24),
-        child: Text(
-          'This route has no valid coordinates to display.',
-          textAlign: TextAlign.center,
+        child: TrackLineCard(
+          padding: EdgeInsets.all(20),
+          child: Text(
+            'This route has no valid coordinates to display.',
+            textAlign: TextAlign.center,
+          ),
         ),
       ),
     );
@@ -172,8 +175,6 @@ class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
   @override
   Widget build(BuildContext context) {
     final trackingState = ref.watch(vehicleTrackingProvider);
-    final textTheme = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
     final locations = widget.mapData.points
         .map((point) => point.location)
         .toList(growable: false);
@@ -185,29 +186,6 @@ class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.route.name, style: textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text('${widget.route.startName} to ${widget.route.endName}'),
-            ],
-          ),
-        ),
-        _VehicleTrackingPanel(
-          state: trackingState,
-          onToggleTracking: () {
-            final controller = ref.read(vehicleTrackingProvider.notifier);
-            if (trackingState.isTracking) {
-              controller.stopTracking();
-            } else {
-              controller.startTracking();
-            }
-          },
-          onRetry: () => ref.read(vehicleTrackingProvider.notifier).retry(),
-        ),
         Expanded(
           child: Stack(
             children: [
@@ -219,7 +197,7 @@ class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
                   initialCameraFit: hasDistinctLocations
                       ? CameraFit.coordinates(
                           coordinates: locations,
-                          padding: const EdgeInsets.all(48),
+                          padding: const EdgeInsets.all(52),
                           maxZoom: 16,
                         )
                       : null,
@@ -242,14 +220,14 @@ class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
                       polylines: [
                         Polyline(
                           points: widget.mapData.polylinePoints,
-                          color: colors.primary,
+                          color: AppColors.secondaryContainer,
                           strokeWidth: 4,
                         ),
                       ],
                     ),
                   MarkerLayer(
                     markers: widget.mapData.points
-                        .map((point) => _buildMarker(point, colors))
+                        .map(_buildMarker)
                         .toList(growable: false),
                   ),
                   if (vehicleLocation?.hasCoordinates ?? false)
@@ -263,25 +241,88 @@ class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
                 ],
               ),
               Positioned(
-                top: 16,
-                right: 16,
-                child: FloatingActionButton.small(
-                  heroTag: 'recenter-vehicle',
-                  tooltip: 'Recenter on vehicle',
-                  onPressed: canRecenter
-                      ? () => _mapController.move(
-                            LatLng(
-                              vehicleLocation!.latitude!,
-                              vehicleLocation.longitude!,
+                top: 12,
+                left: 12,
+                right: 68,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: _FloatingRoutePill(route: widget.route),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Column(
+                  children: [
+                    _MapControlButton(
+                      tooltip: 'Recenter on vehicle',
+                      onPressed: canRecenter
+                          ? () => _mapController.move(
+                                LatLng(
+                                  vehicleLocation!.latitude!,
+                                  vehicleLocation.longitude!,
+                                ),
+                                15,
+                              )
+                          : null,
+                      icon: Icons.my_location_rounded,
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x14101828),
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TrackLineBeaconDot(
+                            color: trackingState.isTracking
+                                ? AppColors.primaryContainer
+                                : AppColors.outline,
+                            size: 6,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            trackingState.isTracking ? 'Live' : 'Paused',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.onSurfaceVariant,
                             ),
-                            15,
-                          )
-                      : null,
-                  child: const Icon(Icons.my_location),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+        ),
+        _VehicleTrackingPanel(
+          state: trackingState,
+          onToggleTracking: () {
+            final controller = ref.read(vehicleTrackingProvider.notifier);
+            if (trackingState.isTracking) {
+              controller.stopTracking();
+            } else {
+              controller.startTracking();
+            }
+          },
+          onRetry: () => ref.read(vehicleTrackingProvider.notifier).retry(),
         ),
       ],
     );
@@ -291,59 +332,72 @@ class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
     return Marker(
       key: const ValueKey('current-vehicle-location'),
       point: LatLng(location.latitude!, location.longitude!),
-      width: 52,
-      height: 52,
-      child: const Tooltip(
+      width: 56,
+      height: 56,
+      child: Tooltip(
         message: 'Current vehicle location',
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Colors.blue,
-            shape: BoxShape.circle,
-            border: Border.fromBorderSide(
-              BorderSide(color: Colors.white, width: 3),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black26,
-                blurRadius: 5,
-                offset: Offset(0, 2),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
               ),
-            ],
-          ),
-          child: Center(
-            child: Icon(
-              Icons.directions_bus,
-              color: Colors.white,
-              size: 28,
             ),
-          ),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x4000694D),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Icon(
+                  Icons.directions_bus_rounded,
+                  color: Colors.white,
+                  size: 19,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Marker _buildMarker(RouteMapPoint point, ColorScheme colors) {
+  Marker _buildMarker(RouteMapPoint point) {
     final color = switch (point.kind) {
-      RouteMapPointKind.start => Colors.green.shade700,
-      RouteMapPointKind.stop => colors.primary,
-      RouteMapPointKind.destination => Colors.red.shade700,
+      RouteMapPointKind.start => AppColors.primary,
+      RouteMapPointKind.stop => AppColors.secondary,
+      RouteMapPointKind.destination => AppColors.inverseSurface,
     };
 
     return Marker(
       point: point.location,
-      width: 44,
-      height: 44,
+      width: 38,
+      height: 38,
       child: Tooltip(
         message: point.label,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
+            border: Border.all(color: Colors.white, width: 2.5),
             boxShadow: const [
               BoxShadow(
-                color: Colors.black26,
-                blurRadius: 4,
+                color: Color(0x33101828),
+                blurRadius: 6,
                 offset: Offset(0, 2),
               ),
             ],
@@ -352,17 +406,116 @@ class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
             child: point.kind == RouteMapPointKind.stop
                 ? Text(
                     '${point.sequence}',
-                    style: const TextStyle(
+                    style: AppTheme.telemetryStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
-                      fontWeight: FontWeight.bold,
                     ),
                   )
-                : const Icon(
-                    Icons.flag,
+                : Icon(
+                    point.kind == RouteMapPointKind.start
+                        ? Icons.trip_origin_rounded
+                        : Icons.flag_rounded,
                     color: Colors.white,
-                    size: 20,
+                    size: 17,
                   ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingRoutePill extends StatelessWidget {
+  const _FloatingRoutePill({required this.route});
+
+  final AssignedRoute route;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14101828),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const TrackLineBeaconDot(
+            color: AppColors.primaryContainer,
+            size: 8,
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  route.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleSmall,
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  '${route.startName} to ${route.endName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MapControlButton extends StatelessWidget {
+  const _MapControlButton({
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14101828),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(
+          icon,
+          size: 20,
+          color: onPressed != null ? AppColors.primary : AppColors.mutedText,
         ),
       ),
     );
@@ -385,82 +538,178 @@ class _VehicleTrackingPanel extends StatelessWidget {
     final location = state.location;
     final hasCoordinates = location?.hasCoordinates ?? false;
     final textTheme = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    state.isTracking
-                        ? 'Live tracking active'
-                        : 'Tracking stopped',
-                    style: textTheme.titleSmall,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: onToggleTracking,
-                  icon: Icon(
-                    state.isTracking ? Icons.pause : Icons.play_arrow,
-                  ),
-                  label: Text(state.isTracking ? 'Stop' : 'Start'),
-                ),
-                IconButton(
-                  tooltip: 'Retry location update',
-                  onPressed: state.isTracking ? onRetry : null,
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            if (state.isLoading && location == null)
-              const LinearProgressIndicator(),
-            if (location == null)
-              const Text('Waiting for the first GPS response.')
-            else ...[
-              Text(
-                'Vehicle status: ${location.status.name}',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: location.status == VehicleLocationStatus.online
-                      ? colors.primary
-                      : colors.error,
-                ),
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x10101828),
+            blurRadius: 20,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceDim,
+                borderRadius: BorderRadius.circular(999),
               ),
-              if (!hasCoordinates)
-                const Text('No GPS location is available yet.')
-              else ...[
-                if (location.speed != null)
-                  Text('Speed: ${location.speed!.toStringAsFixed(1)} km/h'),
-                Text(
-                  'GPS time: ${_formatLocalTime(context, location.timestamp)}',
-                ),
-                if (location.status == VehicleLocationStatus.offline)
-                  const Text(
-                      'Showing the last GPS fix reported by the server.'),
-              ],
-            ],
-            Text(
-              state.lastSuccessfulUpdateAt == null
-                  ? 'No successful update yet.'
-                  : 'Last checked: '
-                      '${_formatLocalTime(context, state.lastSuccessfulUpdateAt)}',
-              style: textTheme.bodySmall,
             ),
-            if (state.errorMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              TrackLineBeaconDot(
+                color: state.isTracking
+                    ? AppColors.primary
+                    : AppColors.outline,
+                size: 8,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
                 child: Text(
-                  state.errorMessage!,
-                  style: textTheme.bodySmall?.copyWith(color: colors.error),
+                  state.isTracking
+                      ? 'Live tracking active'
+                      : 'Tracking stopped',
+                  style: textTheme.titleMedium,
                 ),
               ),
+              TextButton.icon(
+                onPressed: onToggleTracking,
+                style: TextButton.styleFrom(
+                  backgroundColor: state.isTracking
+                      ? AppColors.surfaceContainerLow
+                      : AppColors.liveTint,
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                ),
+                icon: Icon(
+                  state.isTracking
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  size: 18,
+                ),
+                label: Text(state.isTracking ? 'Stop' : 'Start'),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: 'Retry location update',
+                onPressed: state.isTracking ? onRetry : null,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.surfaceContainerLow,
+                  fixedSize: const Size(36, 36),
+                ),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+              ),
+            ],
+          ),
+          if (state.isLoading && location == null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: const LinearProgressIndicator(minHeight: 4),
+            ),
           ],
-        ),
+          const SizedBox(height: 8),
+          if (location == null)
+            const TrackLineInsetPanel(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Text('Waiting for the first GPS response.'),
+            )
+          else
+            TrackLineInsetPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Vehicle status: ${location.status.name}',
+                          style: textTheme.titleSmall?.copyWith(
+                            color:
+                                location.status == VehicleLocationStatus.online
+                                    ? AppColors.primary
+                                    : AppColors.error,
+                          ),
+                        ),
+                      ),
+                      TrackLineStatusPill(
+                        label: location.status.name,
+                        tone: location.status == VehicleLocationStatus.online
+                            ? TrackLineTone.live
+                            : TrackLineTone.error,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (!hasCoordinates)
+                    Text(
+                      'No GPS location is available yet.',
+                      style: textTheme.bodySmall,
+                    )
+                  else ...[
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 4,
+                      children: [
+                        if (location.speed != null)
+                          Text(
+                            'Speed: ${location.speed!.toStringAsFixed(1)} km/h',
+                            style: AppTheme.telemetryStyle(fontSize: 13),
+                          ),
+                        Text(
+                          'GPS time: ${_formatLocalTime(context, location.timestamp)}',
+                          style: AppTheme.telemetryStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (location.status == VehicleLocationStatus.offline) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Showing the last GPS fix reported by the server.',
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            state.lastSuccessfulUpdateAt == null
+                ? 'No successful update yet.'
+                : 'Last checked: '
+                    '${_formatLocalTime(context, state.lastSuccessfulUpdateAt)}',
+            style: textTheme.bodySmall,
+          ),
+          if (state.errorMessage != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              state.errorMessage!,
+              style: textTheme.bodySmall?.copyWith(color: AppColors.error),
+            ),
+          ],
+        ],
       ),
     );
   }
