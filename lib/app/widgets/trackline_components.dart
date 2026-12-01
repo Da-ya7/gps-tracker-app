@@ -23,11 +23,13 @@ class TrackLineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(borderRadius),
+      side: BorderSide(color: borderColor),
+    );
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: backgroundColor,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: borderColor),
         boxShadow: elevated
             ? const [
                 BoxShadow(
@@ -38,9 +40,15 @@ class TrackLineCard extends StatelessWidget {
               ]
             : null,
       ),
-      child: Padding(
-        padding: padding,
-        child: child,
+      child: Material(
+        color: backgroundColor,
+        surfaceTintColor: Colors.transparent,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: padding,
+          child: child,
+        ),
       ),
     );
   }

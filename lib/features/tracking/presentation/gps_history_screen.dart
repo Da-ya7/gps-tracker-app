@@ -318,47 +318,61 @@ class _DateTimeSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final localTime = value.toLocal();
     return TrackLineInsetPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 6,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      child: Row(
         children: [
           SizedBox(
-            width: 44,
+            width: 38,
             child: Text(
               label,
-              style: Theme.of(context).textTheme.labelLarge,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: AppColors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
           ),
-          OutlinedButton.icon(
-            onPressed: onSelectDate,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 38),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              textStyle: AppTheme.telemetryStyle(fontSize: 12.5),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 3,
+            child: OutlinedButton.icon(
+              onPressed: onSelectDate,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                textStyle: AppTheme.telemetryStyle(fontSize: 12),
+              ),
+              icon: const Icon(
+                Icons.calendar_today_rounded,
+                size: 14,
+                color: AppColors.primary,
+              ),
+              label: Text(
+                localizations.formatMediumDate(localTime),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            icon: const Icon(
-              Icons.calendar_today_rounded,
-              size: 15,
-              color: AppColors.primary,
-            ),
-            label: Text(localizations.formatMediumDate(localTime)),
           ),
-          OutlinedButton.icon(
-            onPressed: onSelectTime,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 38),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              textStyle: AppTheme.telemetryStyle(fontSize: 12.5),
-            ),
-            icon: const Icon(
-              Icons.schedule_rounded,
-              size: 15,
-              color: AppColors.secondary,
-            ),
-            label: Text(
-              localizations.formatTimeOfDay(TimeOfDay.fromDateTime(localTime)),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 2,
+            child: OutlinedButton.icon(
+              onPressed: onSelectTime,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                textStyle: AppTheme.telemetryStyle(fontSize: 12),
+              ),
+              icon: const Icon(
+                Icons.schedule_rounded,
+                size: 14,
+                color: AppColors.secondary,
+              ),
+              label: Text(
+                localizations.formatTimeOfDay(TimeOfDay.fromDateTime(localTime)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],

@@ -32,17 +32,16 @@ class SessionLoadingScreen extends StatelessWidget {
                   ),
                   const Spacer(),
                   Container(
-                    width: 136,
-                    height: 136,
+                    width: 176,
+                    height: 176,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primaryFixed.withValues(alpha: 0.55),
-                          blurRadius: 48,
-                          spreadRadius: 8,
-                        ),
-                      ],
+                      gradient: RadialGradient(
+                        colors: [
+                          AppColors.primaryFixed.withValues(alpha: 0.55),
+                          AppColors.primaryFixed.withValues(alpha: 0.0),
+                        ],
+                      ),
                     ),
                     child: const Center(
                       child: TrackLineBrandMark(size: 92),
@@ -81,46 +80,44 @@ class SessionLoadingScreen extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  Semantics(
-                    label: 'Checking saved session',
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.10),
-                            shape: BoxShape.circle,
-                          ),
-                          padding: const EdgeInsets.all(11),
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2.6,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.10),
+                          shape: BoxShape.circle,
+                        ),
+                        padding: const EdgeInsets.all(11),
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2.6,
+                          color: AppColors.primary,
+                          semanticsLabel: 'Checking saved session',
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: 180,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: const LinearProgressIndicator(
+                            minHeight: 5,
+                            backgroundColor: AppColors.surfaceContainerHighest,
                             color: AppColors.primary,
                           ),
                         ),
-                        const SizedBox(height: 18),
-                        SizedBox(
-                          width: 180,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: const LinearProgressIndicator(
-                              minHeight: 5,
-                              backgroundColor: AppColors.surfaceContainerHighest,
-                              color: AppColors.primary,
-                            ),
-                          ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Verifying saved session...',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Verifying saved session...',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                 ],

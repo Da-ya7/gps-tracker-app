@@ -220,16 +220,18 @@ class _LoginBrandHeader extends StatelessWidget {
     return Column(
       children: [
         Container(
+          width: 112,
+          height: 112,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryFixed.withValues(alpha: 0.35),
-                blurRadius: 36,
-                spreadRadius: 6,
-              ),
-            ],
+            gradient: RadialGradient(
+              colors: [
+                AppColors.primaryFixed.withValues(alpha: 0.45),
+                AppColors.primaryFixed.withValues(alpha: 0.0),
+              ],
+            ),
           ),
+          alignment: Alignment.center,
           child: const TrackLineBrandMark(
             size: 64,
             showVerifiedBadge: true,
