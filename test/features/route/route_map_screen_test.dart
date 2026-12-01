@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:gps_tracker_app/app/theme.dart';
 import 'package:gps_tracker_app/core/errors/api_exception.dart';
+import 'package:gps_tracker_app/core/map/single_world_crs.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
 import 'package:gps_tracker_app/features/route/application/route_providers.dart';
@@ -99,6 +100,13 @@ void main() {
     expect(find.byType(MarkerLayer), findsOneWidget);
     expect(find.text('OpenStreetMap contributors'), findsOneWidget);
 
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.options.crs, isA<SingleWorldEpsg3857>());
+    expect(map.options.crs.replicatesWorldLongitude, isFalse);
+    final polylineLayer =
+        tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+    expect(polylineLayer.drawInSingleWorld, isTrue);
+
     final tileLayer = tester.widget<TileLayer>(find.byType(TileLayer));
     expect(
       tileLayer.urlTemplate,
@@ -171,6 +179,10 @@ void main() {
 
     expect(requestCount, 2);
     expect(_vehicleMarkerPoint(tester).latitude, 13.09);
+
+    await tester.drag(find.byType(FlutterMap), const Offset(80, 40));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 }
 

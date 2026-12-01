@@ -52,10 +52,12 @@ void main() {
       (tester) async {
     await pumpLoginApp(tester);
 
-    expect(find.text('GPS Vehicle Tracker'), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('TrackLine'), findsOneWidget);
+    expect(find.textContaining('Know where your bus is.'), findsOneWidget);
     expect(
-      find.text('Sign in to continue to your vehicle tracking account.'),
+      find.text(
+        'Sign in to access your assigned live route and real-time vehicle telemetry.',
+      ),
       findsOneWidget,
     );
   });
@@ -159,7 +161,7 @@ void main() {
 
     expect(find.text('Cannot reach the server.'), findsOneWidget);
     expect(find.text('Signed in successfully.'), findsNothing);
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.byKey(const Key('login-button')), findsOneWidget);
   });
 
   testWidgets('login button is disabled while submission is loading',

@@ -8,10 +8,11 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: colors.surface,
       appBar: const TrackLineAppBar(
         title: 'GPS Vehicle Tracker',
         showBrandMark: true,
@@ -36,7 +37,7 @@ class HomeScreen extends StatelessWidget {
                     'A simple place to get started. Your vehicle information '
                     'and tracking tools will be available here.',
                     style: textTheme.bodyLarge?.copyWith(
-                      color: AppColors.onSurfaceVariant,
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -49,12 +50,13 @@ class HomeScreen extends StatelessWidget {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: AppColors.liveTint,
+                            color: colors.liveTint,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.location_searching_rounded,
-                            color: AppColors.primary,
+                            color: colors.primary,
+                            semanticLabel: 'Vehicle tracking status',
                           ),
                         ),
                         const SizedBox(width: 14),

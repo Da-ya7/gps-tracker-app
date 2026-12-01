@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/application/auth_state.dart';
@@ -11,9 +11,13 @@ import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/route/presentation/route_details_screen.dart';
 import '../features/route/presentation/route_map_screen.dart';
 import '../features/tracking/presentation/gps_history_screen.dart';
+import 'widgets/trackline_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _AuthRouterRefresh();
+  final shellNavigatorKey = GlobalKey<NavigatorState>(
+    debugLabel: 'trackLineShellNavigator',
+  );
   ref.listen(authControllerProvider, (previous, next) {
     refreshNotifier.refresh();
   });
@@ -65,21 +69,42 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/session-error',
         builder: (context, state) => const SessionErrorScreen(),
       ),
-      GoRoute(
-        path: '/session',
-        builder: (context, state) => const DashboardScreen(),
-      ),
-      GoRoute(
-        path: '/route-details',
-        builder: (context, state) => const RouteDetailsScreen(),
-      ),
-      GoRoute(
-        path: '/route-map',
-        builder: (context, state) => const RouteMapScreen(),
-      ),
-      GoRoute(
-        path: '/gps-history',
-        builder: (context, state) => const GpsHistoryScreen(),
+      ShellRoute(
+        navigatorKey: shellNavigatorKey,
+        builder: (context, state, child) => TrackLineShell(
+          location: state.uri.path,
+          child: child,
+        ),
+        routes: [
+          GoRoute(
+            path: '/session',
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const DashboardScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/route-details',
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const RouteDetailsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/route-map',
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const RouteMapScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/gps-history',
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const GpsHistoryScreen(),
+            ),
+          ),
+        ],
       ),
     ],
   );

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gps_tracker_app/app/theme.dart';
@@ -10,8 +9,15 @@ import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
 import 'package:gps_tracker_app/features/auth/data/current_user.dart';
 import 'package:gps_tracker_app/features/dashboard/application/dashboard_providers.dart';
 import 'package:gps_tracker_app/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:gps_tracker_app/features/route/application/route_providers.dart';
+import 'package:gps_tracker_app/features/route/data/assigned_route.dart';
+import 'package:gps_tracker_app/features/route/data/route_repository.dart';
+import 'package:gps_tracker_app/features/tracking/application/vehicle_tracking_provider.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location_repository.dart';
 import 'package:gps_tracker_app/features/vehicle/data/assigned_vehicle.dart';
 import 'package:gps_tracker_app/features/vehicle/data/vehicle_repository.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('shows a loading state while the vehicle request is pending',
@@ -40,10 +46,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Test Driver'), findsOneWidget);
-    expect(find.text('driver@example.com'), findsOneWidget);
     expect(find.text('ABC-123'), findsOneWidget);
     expect(find.text('BUS-7'), findsOneWidget);
+
+    final scrollable = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Test Driver'),
+      200,
+      scrollable: scrollable,
+    );
+    expect(find.text('Test Driver'), findsOneWidget);
+    expect(find.text('driver@example.com'), findsOneWidget);
   });
 
   testWidgets('shows a clear empty state when no vehicle is assigned',
@@ -99,7 +112,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Log out'));
+    final logoutText = find.text('Log out');
+    await tester.scrollUntilVisible(
+      logoutText,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(logoutText);
     await tester.pumpAndSettle();
 
     final controller = container.read(authControllerProvider.notifier)
@@ -120,6 +139,11 @@ Future<ProviderContainer> _pumpDashboard(
     overrides: [
       authControllerProvider.overrideWith(_DashboardAuthController.new),
       vehicleRepositoryProvider.overrideWithValue(repository),
+      routeRepositoryProvider.overrideWithValue(_EmptyRouteRepository()),
+      vehicleLocationRepositoryProvider
+          .overrideWithValue(_IdleLocationRepository()),
+      vehicleLocationPollingIntervalProvider
+          .overrideWithValue(const Duration(hours: 1)),
     ],
   );
   addTearDown(container.dispose);
@@ -166,4 +190,21 @@ class _FakeVehicleRepository implements VehicleRepository {
 
   @override
   Future<AssignedVehicle?> getAssignedVehicle() => _fetch();
+}
+
+class _EmptyRouteRepository implements RouteRepository {
+  @override
+  Future<AssignedRoute?> getAssignedRoute() async => null;
+}
+
+class _IdleLocationRepository implements VehicleLocationRepository {
+  @override
+  Future<VehicleLocation> getCurrentLocation() async => const VehicleLocation(
+        vehicleId: 'BUS-7',
+        latitude: null,
+        longitude: null,
+        speed: null,
+        timestamp: null,
+        status: VehicleLocationStatus.offline,
+      );
 }

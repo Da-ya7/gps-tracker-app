@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/application/auth_controller.dart';
 import 'router.dart';
@@ -30,8 +30,11 @@ class _GpsTrackerAppState extends ConsumerState<GpsTrackerApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'GPS Vehicle Tracker',
+      title: 'TrackLine GPS',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.light,
       routerConfig: ref.watch(appRouterProvider),
     );
   }

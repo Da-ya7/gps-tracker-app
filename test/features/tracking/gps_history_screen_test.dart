@@ -1,24 +1,31 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gps_tracker_app/app/router.dart';
 import 'package:gps_tracker_app/app/theme.dart';
 import 'package:gps_tracker_app/core/errors/api_exception.dart';
+import 'package:gps_tracker_app/core/map/single_world_crs.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
 import 'package:gps_tracker_app/features/auth/data/current_user.dart';
 import 'package:gps_tracker_app/features/dashboard/application/dashboard_providers.dart';
+import 'package:gps_tracker_app/features/route/application/route_providers.dart';
+import 'package:gps_tracker_app/features/route/data/assigned_route.dart';
+import 'package:gps_tracker_app/features/route/data/route_repository.dart';
 import 'package:gps_tracker_app/features/tracking/application/vehicle_history_provider.dart';
+import 'package:gps_tracker_app/features/tracking/application/vehicle_tracking_provider.dart';
 import 'package:gps_tracker_app/features/tracking/data/gps_history_record.dart';
 import 'package:gps_tracker_app/features/tracking/data/vehicle_history_repository.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location_repository.dart';
 import 'package:gps_tracker_app/features/tracking/presentation/gps_history_screen.dart';
 import 'package:gps_tracker_app/features/vehicle/data/assigned_vehicle.dart';
 import 'package:gps_tracker_app/features/vehicle/data/vehicle_repository.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('loads historical GPS data and plays, pauses, and resets',
@@ -47,7 +54,7 @@ void main() {
       }),
     );
 
-    expect(find.text('Choose a time range'), findsOneWidget);
+    expect(find.text('Custom Range'), findsOneWidget);
     expect(find.text('Load history'), findsOneWidget);
     await tester.tap(find.text('Load history'));
     await tester.pumpAndSettle();
@@ -58,11 +65,20 @@ void main() {
     expect(requestedTo!.isUtc, isTrue);
     expect(find.text('3 GPS records · Page 1'), findsOneWidget);
     expect(find.byType(FlutterMap), findsOneWidget);
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.options.crs, isA<SingleWorldEpsg3857>());
+    expect(map.options.crs.replicatesWorldLongitude, isFalse);
+    final polylineLayer =
+        tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+    expect(polylineLayer.drawInSingleWorld, isTrue);
     expect(find.text('OpenStreetMap contributors'), findsOneWidget);
     expect(find.text('Recorded GPS points (3)'), findsOneWidget);
     expect(_playbackMarkerPoint(tester).latitude, 13);
 
-    await tester.tap(find.byTooltip('Play journey'));
+    final playButton = find.byTooltip('Play journey');
+    await tester.dragFrom(const Offset(10, 120), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(playButton);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(_playbackMarkerPoint(tester).latitude, 13.000001);
@@ -75,6 +91,12 @@ void main() {
     await tester.tap(find.byTooltip('Reset journey'));
     await tester.pump();
     expect(_playbackMarkerPoint(tester).latitude, 13);
+
+    await tester.ensureVisible(find.byType(FlutterMap));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(FlutterMap), const Offset(60, 20));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shows an empty state for an empty history response',
@@ -147,6 +169,11 @@ void main() {
       overrides: [
         authControllerProvider.overrideWith(_SignedInController.new),
         vehicleRepositoryProvider.overrideWithValue(_FakeVehicleRepository()),
+        routeRepositoryProvider.overrideWithValue(_EmptyRouteRepository()),
+        vehicleLocationRepositoryProvider
+            .overrideWithValue(_IdleLocationRepository()),
+        vehicleLocationPollingIntervalProvider
+            .overrideWithValue(const Duration(hours: 1)),
         vehicleHistoryRepositoryProvider.overrideWithValue(
           _FakeVehicleHistoryRepository(({
             required from,
@@ -172,21 +199,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Vehicle dashboard'), findsOneWidget);
+    expect(find.text('BUS-7'), findsOneWidget);
 
-    final historyButton = find.text('View GPS history');
-    await tester.scrollUntilVisible(
-      historyButton,
-      240,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(historyButton);
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    expect(find.text('GPS history'), findsOneWidget);
+    expect(find.text('Load history'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to dashboard'));
+    await tester.tap(find.text('Live'));
     await tester.pumpAndSettle();
-    expect(find.text('Vehicle dashboard'), findsOneWidget);
+    expect(find.text('BUS-7'), findsOneWidget);
   });
 }
 
@@ -278,6 +299,23 @@ class _FakeVehicleRepository implements VehicleRepository {
   @override
   Future<AssignedVehicle?> getAssignedVehicle() async =>
       const AssignedVehicle(id: 7, code: 'BUS-7', plate: 'ABC-123');
+}
+
+class _EmptyRouteRepository implements RouteRepository {
+  @override
+  Future<AssignedRoute?> getAssignedRoute() async => null;
+}
+
+class _IdleLocationRepository implements VehicleLocationRepository {
+  @override
+  Future<VehicleLocation> getCurrentLocation() async => const VehicleLocation(
+        vehicleId: 'BUS-7',
+        latitude: null,
+        longitude: null,
+        speed: null,
+        timestamp: null,
+        status: VehicleLocationStatus.offline,
+      );
 }
 
 class _TestTileProvider extends TileProvider {

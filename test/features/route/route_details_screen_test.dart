@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gps_tracker_app/app/router.dart';
@@ -14,8 +13,12 @@ import 'package:gps_tracker_app/features/route/application/route_providers.dart'
 import 'package:gps_tracker_app/features/route/data/assigned_route.dart';
 import 'package:gps_tracker_app/features/route/data/route_repository.dart';
 import 'package:gps_tracker_app/features/route/presentation/route_details_screen.dart';
+import 'package:gps_tracker_app/features/tracking/application/vehicle_tracking_provider.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location_repository.dart';
 import 'package:gps_tracker_app/features/vehicle/data/assigned_vehicle.dart';
 import 'package:gps_tracker_app/features/vehicle/data/vehicle_repository.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('shows loading while the route request is pending',
@@ -43,6 +46,12 @@ void main() {
     expect(find.text('The route description'), findsOneWidget);
     expect(find.text('Depot'), findsOneWidget);
     expect(find.text('Terminal'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Point 2'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Latitude: 13.0827'), findsOneWidget);
     expect(find.text('Longitude: 80.2707'), findsOneWidget);
     expect(
@@ -83,6 +92,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('No route points are available for this route.'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.text('No route points are available for this route.'),
       findsOneWidget,
@@ -123,6 +137,10 @@ void main() {
         routeRepositoryProvider.overrideWithValue(
           _FakeRouteRepository(() async => _routeWithoutPoints()),
         ),
+        vehicleLocationRepositoryProvider
+            .overrideWithValue(_IdleLocationRepository()),
+        vehicleLocationPollingIntervalProvider
+            .overrideWithValue(const Duration(hours: 1)),
       ],
     );
     addTearDown(container.dispose);
@@ -138,16 +156,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Vehicle dashboard'), findsOneWidget);
+    expect(find.text('BUS-7'), findsOneWidget);
 
-    final routeButton = find.text('View assigned route');
-    await tester.ensureVisible(routeButton);
-    await tester.tap(routeButton);
+    await tester.tap(find.text('Route'));
     await tester.pumpAndSettle();
-    expect(find.text('Assigned route details'), findsOneWidget);
     expect(find.text('North Loop'), findsOneWidget);
 
-    await tester.tap(find.text('View on map'));
+    final viewOnMapButton = find.text('View on map');
+    await tester.scrollUntilVisible(
+      viewOnMapButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(viewOnMapButton);
     await tester.pumpAndSettle();
     expect(find.text('Assigned route map'), findsOneWidget);
     expect(
@@ -157,22 +178,32 @@ void main() {
 
     await tester.tap(find.byTooltip('Back to route details'));
     await tester.pumpAndSettle();
-    expect(find.text('Assigned route details'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('North Loop'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('North Loop'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to dashboard'));
+    await tester.tap(find.text('Live'));
     await tester.pumpAndSettle();
-    expect(find.text('Vehicle dashboard'), findsOneWidget);
+    expect(find.text('BUS-7'), findsOneWidget);
   });
 }
 
-Future<void> _pumpRouteScreen(
+Future<ProviderContainer> _pumpRouteScreen(
   WidgetTester tester, {
   required RouteRepository repository,
 }) async {
   final container = ProviderContainer(
     overrides: [
       authControllerProvider.overrideWith(_SignedInController.new),
+      vehicleRepositoryProvider.overrideWithValue(_FakeVehicleRepository()),
       routeRepositoryProvider.overrideWithValue(repository),
+      vehicleLocationRepositoryProvider
+          .overrideWithValue(_IdleLocationRepository()),
+      vehicleLocationPollingIntervalProvider
+          .overrideWithValue(const Duration(hours: 1)),
     ],
   );
   addTearDown(container.dispose);
@@ -187,6 +218,7 @@ Future<void> _pumpRouteScreen(
     ),
   );
   await tester.pump();
+  return container;
 }
 
 class _SignedInController extends AuthController {
@@ -216,6 +248,18 @@ class _FakeVehicleRepository implements VehicleRepository {
   @override
   Future<AssignedVehicle?> getAssignedVehicle() async =>
       const AssignedVehicle(id: 7, code: 'BUS-7', plate: 'ABC-123');
+}
+
+class _IdleLocationRepository implements VehicleLocationRepository {
+  @override
+  Future<VehicleLocation> getCurrentLocation() async => const VehicleLocation(
+        vehicleId: 'BUS-7',
+        latitude: null,
+        longitude: null,
+        speed: null,
+        timestamp: null,
+        status: VehicleLocationStatus.offline,
+      );
 }
 
 AssignedRoute _routeWithOrderedPoints() => const AssignedRoute(

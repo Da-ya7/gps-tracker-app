@@ -1,55 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme.dart';
+import '../design/design.dart';
 
-/// Shared TrackLine Light UI primitives used across screens.
+/// Shared TrackLine UI primitives backed by the theme-aware design tokens.
 class TrackLineCard extends StatelessWidget {
   const TrackLineCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.borderRadius = 16,
-    this.backgroundColor = AppColors.surfaceContainerLowest,
-    this.borderColor = AppColors.border,
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.borderRadius = AppRadius.lg,
+    this.backgroundColor,
+    this.borderColor,
     this.elevated = true,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
-  final Color backgroundColor;
-  final Color borderColor;
+  final Color? backgroundColor;
+  final Color? borderColor;
   final bool elevated;
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(borderRadius),
-      side: BorderSide(color: borderColor),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: elevated
-            ? const [
-                BoxShadow(
-                  color: Color(0x0D101828),
-                  blurRadius: 16,
-                  offset: Offset(0, 4),
-                ),
-              ]
-            : null,
-      ),
-      child: Material(
-        color: backgroundColor,
-        surfaceTintColor: Colors.transparent,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: padding,
-          child: child,
-        ),
-      ),
+    return SectionCard(
+      padding: padding,
+      borderRadius: borderRadius,
+      backgroundColor: backgroundColor,
+      borderColor: borderColor,
+      elevated: elevated,
+      child: child,
     );
   }
 }
@@ -58,21 +38,22 @@ class TrackLineInsetPanel extends StatelessWidget {
   const TrackLineInsetPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(12),
-    this.borderRadius = 12,
-    this.backgroundColor = AppColors.surfaceContainerLow,
+    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.borderRadius = AppRadius.md,
+    this.backgroundColor,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
-  final Color backgroundColor;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: backgroundColor ?? colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(borderRadius),
       ),
       padding: padding,
@@ -99,106 +80,38 @@ class TrackLineStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, dot) = switch (tone) {
-      TrackLineTone.live => (
-          AppColors.liveTint,
-          AppColors.onPrimaryFixedVariant,
-          AppColors.primary,
-        ),
-      TrackLineTone.active => (
-          AppColors.secondaryFixed,
-          AppColors.onSecondaryFixed,
-          AppColors.secondary,
-        ),
-      TrackLineTone.warning => (
-          AppColors.warningBg,
-          AppColors.tertiary,
-          AppColors.tertiary,
-        ),
-      TrackLineTone.error => (
-          AppColors.errorTint,
-          AppColors.error,
-          AppColors.error,
-        ),
-      TrackLineTone.neutral => (
-          AppColors.surfaceContainer,
-          AppColors.onSurfaceVariant,
-          AppColors.outline,
-        ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showDot) ...[
-            TrackLineBeaconDot(color: dot, size: 7),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            uppercase ? label.toUpperCase() : label,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: uppercase ? 0.6 : 0.1,
-              color: fg,
-              height: 1.1,
-            ),
-          ),
-        ],
-      ),
+    return StatusBadge(
+      label: label,
+      tone: switch (tone) {
+        TrackLineTone.live => StatusBadgeTone.live,
+        TrackLineTone.active => StatusBadgeTone.active,
+        TrackLineTone.warning => StatusBadgeTone.warning,
+        TrackLineTone.error => StatusBadgeTone.error,
+        TrackLineTone.neutral => StatusBadgeTone.neutral,
+      },
+      showDot: showDot,
+      uppercase: uppercase,
     );
   }
 }
 
-/// Static concentric beacon dot that matches Stitch's telemetry dot without
-/// infinite animations that would block pumpAndSettle in widget tests.
 class TrackLineBeaconDot extends StatelessWidget {
   const TrackLineBeaconDot({
     super.key,
-    this.color = AppColors.primary,
+    this.color,
     this.size = 8,
   });
 
-  final Color color;
+  final Color? color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size * 1.8,
-      height: size * 1.8,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: size * 1.8,
-            height: size * 1.8,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-          ),
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ],
-      ),
-    );
+    return PulseDot(color: color, size: size);
   }
 }
 
-/// Vector brand mark matching the Stitch TrackLine Light aesthetic.
+/// Vector brand mark matching the TrackLine Telematics aesthetic.
 class TrackLineBrandMark extends StatelessWidget {
   const TrackLineBrandMark({
     super.key,
@@ -211,6 +124,7 @@ class TrackLineBrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final badgeSize = size * 0.28;
     return SizedBox(
       width: size + (showVerifiedBadge ? badgeSize * 0.25 : 0),
@@ -223,34 +137,34 @@ class TrackLineBrandMark extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
+              color: colors.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(size * 0.24),
-              border: Border.all(color: AppColors.border),
-              boxShadow: const [
+              border: Border.all(color: colors.border),
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x1F00694D),
-                  blurRadius: 20,
-                  offset: Offset(0, 8),
+                  color: colors.primary.withValues(alpha: 0.14),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
                 ),
               ],
             ),
-            padding: EdgeInsets.all(size * 0.2),
+            padding: EdgeInsets.all(size * 0.18),
             child: Container(
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    AppColors.primaryContainer,
-                    AppColors.primary,
+                    colors.primaryContainer,
+                    colors.primary,
                   ],
                 ),
                 borderRadius: BorderRadius.circular(size * 0.16),
               ),
               child: Icon(
                 Icons.navigation_rounded,
-                color: AppColors.onPrimary,
-                size: size * 0.34,
+                color: colors.onPrimary,
+                size: size * 0.36,
                 semanticLabel: 'TrackLine GPS logo',
               ),
             ),
@@ -263,17 +177,18 @@ class TrackLineBrandMark extends StatelessWidget {
                 width: badgeSize,
                 height: badgeSize,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: colors.primary,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.surfaceContainerLowest,
+                    color: colors.surfaceContainerLowest,
                     width: 2,
                   ),
                 ),
                 child: Icon(
                   Icons.check,
-                  color: AppColors.onPrimary,
+                  color: colors.onPrimary,
                   size: badgeSize * 0.56,
+                  semanticLabel: 'Verified session',
                 ),
               ),
             ),
@@ -287,57 +202,73 @@ class TrackLineAppBar extends StatelessWidget implements PreferredSizeWidget {
   const TrackLineAppBar({
     super.key,
     required this.title,
+    this.subtitle,
     this.leading,
     this.trailing,
     this.showBrandMark = false,
   });
 
   final String title;
+  final String? subtitle;
   final Widget? leading;
   final Widget? trailing;
   final bool showBrandMark;
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => const Size.fromHeight(64);
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest.withValues(alpha: 0.94),
         border: Border(
-          bottom: BorderSide(color: AppColors.divider, width: 1),
+          bottom: BorderSide(color: colors.divider, width: 1),
         ),
         boxShadow: [
           BoxShadow(
-            color: Color(0x0A000000),
+            color: colors.shadowColor,
             blurRadius: 8,
-            offset: Offset(0, 1),
+            offset: const Offset(0, 1),
           ),
         ],
       ),
       child: SafeArea(
         bottom: false,
         child: SizedBox(
-          height: 60,
+          height: 64,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: Row(
               children: [
                 if (leading != null) ...[
                   leading!,
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.sm),
                 ] else if (showBrandMark) ...[
                   const SizedBox(width: 4),
-                  const TrackLineBrandMark(size: 34),
-                  const SizedBox(width: 10),
+                  const TrackLineBrandMark(size: 36),
+                  const SizedBox(width: AppSpacing.md - 2),
                 ],
                 Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelCaps(context),
+                        ),
+                    ],
                   ),
                 ),
                 if (trailing != null) trailing!,
@@ -362,15 +293,23 @@ class TrackLineBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: AppColors.surfaceContainerLow,
-        foregroundColor: AppColors.onSurface,
-        fixedSize: const Size(38, 38),
+        backgroundColor: colors.surfaceContainerLow,
+        foregroundColor: colors.onSurface,
+        minimumSize: const Size(
+          AppSpacing.minTouchTarget,
+          AppSpacing.minTouchTarget,
+        ),
       ),
-      icon: const Icon(Icons.arrow_back_rounded, size: 20),
+      icon: Icon(
+        Icons.arrow_back_rounded,
+        size: 20,
+        semanticLabel: tooltip,
+      ),
     );
   }
 }
@@ -387,57 +326,9 @@ class TrackLineErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.errorTint,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.errorContainer,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                size: 20,
-                color: AppColors.error,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  message,
-                  style: const TextStyle(
-                    color: AppColors.onErrorContainer,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (onRetry != null) ...[
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onRetry,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  backgroundColor: AppColors.surfaceContainerLowest,
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Retry'),
-              ),
-            ),
-          ],
-        ],
-      ),
+    return ErrorState(
+      message: message,
+      onRetry: onRetry,
     );
   }
 }
