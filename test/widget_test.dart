@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gps_tracker_app/app/app.dart';
@@ -45,8 +45,7 @@ void main() {
         child: const GpsTrackerApp(),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   testWidgets('login screen renders its branding and welcome message',
@@ -72,32 +71,33 @@ void main() {
       (tester) async {
     await pumpLoginApp(tester);
 
-    final field = tester.widget<TextFormField>(
-      find.byKey(const Key('password-field')),
+    final passwordTextField = find.descendant(
+      of: find.byKey(const Key('password-field')),
+      matching: find.byType(TextField),
     );
     expect(find.text('Password'), findsOneWidget);
-    expect(field.obscureText, isTrue);
+    expect(tester.widget<TextField>(passwordTextField).obscureText, isTrue);
   });
 
   testWidgets('password visibility toggle reveals and hides the password',
       (tester) async {
     await pumpLoginApp(tester);
+    final passwordTextField = find.descendant(
+      of: find.byKey(const Key('password-field')),
+      matching: find.byType(TextField),
+    );
 
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump();
     expect(
-      tester
-          .widget<TextFormField>(find.byKey(const Key('password-field')))
-          .obscureText,
+      tester.widget<TextField>(passwordTextField).obscureText,
       isFalse,
     );
 
     await tester.tap(find.byTooltip('Hide password'));
     await tester.pump();
     expect(
-      tester
-          .widget<TextFormField>(find.byKey(const Key('password-field')))
-          .obscureText,
+      tester.widget<TextField>(passwordTextField).obscureText,
       isTrue,
     );
   });

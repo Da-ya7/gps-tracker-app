@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -156,9 +156,9 @@ class _VehicleLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Semantics(
+    return Semantics(
       label: 'Loading assigned vehicle',
-      child: Center(
+      child: const Center(
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: 28),
           child: CircularProgressIndicator(),

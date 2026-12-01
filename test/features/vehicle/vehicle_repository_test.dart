@@ -6,7 +6,6 @@ import 'package:gps_tracker_app/core/errors/api_exception.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
 import 'package:gps_tracker_app/features/dashboard/application/dashboard_providers.dart';
-import 'package:gps_tracker_app/features/vehicle/data/vehicle_repository.dart';
 
 import '../../helpers/auth_test_harness.dart';
 
