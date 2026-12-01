@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../core/errors/api_exception.dart';
 import '../application/route_map_data.dart';
 import '../application/route_providers.dart';
 import '../data/assigned_route.dart';
+import '../../tracking/application/vehicle_tracking_provider.dart';
+import '../../tracking/data/vehicle_location.dart';
 
 class RouteMapScreen extends ConsumerWidget {
   const RouteMapScreen({
@@ -139,7 +142,7 @@ class _NoValidCoordinates extends StatelessWidget {
   }
 }
 
-class _RouteMapCanvas extends StatefulWidget {
+class _RouteMapCanvas extends ConsumerStatefulWidget {
   const _RouteMapCanvas({
     required this.route,
     required this.mapData,
@@ -151,15 +154,24 @@ class _RouteMapCanvas extends StatefulWidget {
   final TileProvider? tileProvider;
 
   @override
-  State<_RouteMapCanvas> createState() => _RouteMapCanvasState();
+  ConsumerState<_RouteMapCanvas> createState() => _RouteMapCanvasState();
 }
 
-class _RouteMapCanvasState extends State<_RouteMapCanvas> {
+class _RouteMapCanvasState extends ConsumerState<_RouteMapCanvas> {
+  final MapController _mapController = MapController();
   late final TileProvider _tileProvider =
       widget.tileProvider ?? NetworkTileProvider();
+  bool _mapReady = false;
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final trackingState = ref.watch(vehicleTrackingProvider);
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
     final locations = widget.mapData.points
@@ -167,12 +179,14 @@ class _RouteMapCanvasState extends State<_RouteMapCanvas> {
         .toList(growable: false);
     final hasDistinctLocations =
         locations.length > 1 && locations.any((point) => point != locations[0]);
+    final vehicleLocation = trackingState.location;
+    final canRecenter = _mapReady && (vehicleLocation?.hasCoordinates ?? false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -182,51 +196,129 @@ class _RouteMapCanvasState extends State<_RouteMapCanvas> {
             ],
           ),
         ),
+        _VehicleTrackingPanel(
+          state: trackingState,
+          onToggleTracking: () {
+            final controller = ref.read(vehicleTrackingProvider.notifier);
+            if (trackingState.isTracking) {
+              controller.stopTracking();
+            } else {
+              controller.startTracking();
+            }
+          },
+          onRetry: () => ref.read(vehicleTrackingProvider.notifier).retry(),
+        ),
         Expanded(
-          child: FlutterMap(
-            options: MapOptions(
-              initialCenter: locations.first,
-              initialZoom: 14,
-              initialCameraFit: hasDistinctLocations
-                  ? CameraFit.coordinates(
-                      coordinates: locations,
-                      padding: const EdgeInsets.all(48),
-                      maxZoom: 16,
-                    )
-                  : null,
-              minZoom: 2,
-              maxZoom: 19,
-            ),
+          child: Stack(
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.gps_tracker_app',
-                maxZoom: 19,
-                tileProvider: _tileProvider,
-              ),
-              if (widget.mapData.polylinePoints.length >= 2)
-                PolylineLayer(
-                  polylines: [
-                    Polyline(
-                      points: widget.mapData.polylinePoints,
-                      color: colors.primary,
-                      strokeWidth: 4,
-                    ),
-                  ],
+              FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: locations.first,
+                  initialZoom: 14,
+                  initialCameraFit: hasDistinctLocations
+                      ? CameraFit.coordinates(
+                          coordinates: locations,
+                          padding: const EdgeInsets.all(48),
+                          maxZoom: 16,
+                        )
+                      : null,
+                  minZoom: 2,
+                  maxZoom: 19,
+                  onMapReady: () {
+                    if (mounted) setState(() => _mapReady = true);
+                  },
                 ),
-              MarkerLayer(
-                markers: widget.mapData.points
-                    .map((point) => _buildMarker(point, colors))
-                    .toList(growable: false),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.example.gps_tracker_app',
+                    maxZoom: 19,
+                    tileProvider: _tileProvider,
+                  ),
+                  if (widget.mapData.polylinePoints.length >= 2)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: widget.mapData.polylinePoints,
+                          color: colors.primary,
+                          strokeWidth: 4,
+                        ),
+                      ],
+                    ),
+                  MarkerLayer(
+                    markers: widget.mapData.points
+                        .map((point) => _buildMarker(point, colors))
+                        .toList(growable: false),
+                  ),
+                  if (vehicleLocation?.hasCoordinates ?? false)
+                    MarkerLayer(
+                      markers: [_buildVehicleMarker(vehicleLocation!)],
+                    ),
+                  const SimpleAttributionWidget(
+                    source: Text('OpenStreetMap contributors'),
+                    alignment: Alignment.bottomRight,
+                  ),
+                ],
               ),
-              const SimpleAttributionWidget(
-                source: Text('OpenStreetMap contributors'),
-                alignment: Alignment.bottomRight,
+              Positioned(
+                top: 16,
+                right: 16,
+                child: FloatingActionButton.small(
+                  heroTag: 'recenter-vehicle',
+                  tooltip: 'Recenter on vehicle',
+                  onPressed: canRecenter
+                      ? () => _mapController.move(
+                            LatLng(
+                              vehicleLocation!.latitude!,
+                              vehicleLocation.longitude!,
+                            ),
+                            15,
+                          )
+                      : null,
+                  child: const Icon(Icons.my_location),
+                ),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Marker _buildVehicleMarker(VehicleLocation location) {
+    return Marker(
+      key: const ValueKey('current-vehicle-location'),
+      point: LatLng(location.latitude!, location.longitude!),
+      width: 52,
+      height: 52,
+      child: const Tooltip(
+        message: 'Current vehicle location',
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.blue,
+            shape: BoxShape.circle,
+            border: Border.fromBorderSide(
+              BorderSide(color: Colors.white, width: 3),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black26,
+                blurRadius: 5,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Icon(
+              Icons.directions_bus,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -275,4 +367,110 @@ class _RouteMapCanvasState extends State<_RouteMapCanvas> {
       ),
     );
   }
+}
+
+class _VehicleTrackingPanel extends StatelessWidget {
+  const _VehicleTrackingPanel({
+    required this.state,
+    required this.onToggleTracking,
+    required this.onRetry,
+  });
+
+  final VehicleTrackingState state;
+  final VoidCallback onToggleTracking;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = state.location;
+    final hasCoordinates = location?.hasCoordinates ?? false;
+    final textTheme = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    state.isTracking
+                        ? 'Live tracking active'
+                        : 'Tracking stopped',
+                    style: textTheme.titleSmall,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: onToggleTracking,
+                  icon: Icon(
+                    state.isTracking ? Icons.pause : Icons.play_arrow,
+                  ),
+                  label: Text(state.isTracking ? 'Stop' : 'Start'),
+                ),
+                IconButton(
+                  tooltip: 'Retry location update',
+                  onPressed: state.isTracking ? onRetry : null,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            if (state.isLoading && location == null)
+              const LinearProgressIndicator(),
+            if (location == null)
+              const Text('Waiting for the first GPS response.')
+            else ...[
+              Text(
+                'Vehicle status: ${location.status.name}',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: location.status == VehicleLocationStatus.online
+                      ? colors.primary
+                      : colors.error,
+                ),
+              ),
+              if (!hasCoordinates)
+                const Text('No GPS location is available yet.')
+              else ...[
+                if (location.speed != null)
+                  Text('Speed: ${location.speed!.toStringAsFixed(1)} km/h'),
+                Text(
+                  'GPS time: ${_formatLocalTime(context, location.timestamp)}',
+                ),
+                if (location.status == VehicleLocationStatus.offline)
+                  const Text(
+                      'Showing the last GPS fix reported by the server.'),
+              ],
+            ],
+            Text(
+              state.lastSuccessfulUpdateAt == null
+                  ? 'No successful update yet.'
+                  : 'Last checked: '
+                      '${_formatLocalTime(context, state.lastSuccessfulUpdateAt)}',
+              style: textTheme.bodySmall,
+            ),
+            if (state.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  state.errorMessage!,
+                  style: textTheme.bodySmall?.copyWith(color: colors.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _formatLocalTime(BuildContext context, DateTime? timestamp) {
+  if (timestamp == null) return 'Unavailable';
+
+  final localTime = timestamp.toLocal();
+  final localizations = MaterialLocalizations.of(context);
+  return '${localizations.formatFullDate(localTime)} '
+      '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(localTime))}';
 }

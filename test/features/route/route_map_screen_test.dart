@@ -6,14 +6,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:gps_tracker_app/app/theme.dart';
 import 'package:gps_tracker_app/core/errors/api_exception.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
+import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
 import 'package:gps_tracker_app/features/route/application/route_providers.dart';
 import 'package:gps_tracker_app/features/route/data/assigned_route.dart';
 import 'package:gps_tracker_app/features/route/data/route_repository.dart';
 import 'package:gps_tracker_app/features/route/presentation/route_map_screen.dart';
+import 'package:gps_tracker_app/features/tracking/application/vehicle_tracking_provider.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location.dart';
+import 'package:gps_tracker_app/features/tracking/data/vehicle_location_repository.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  WidgetsBinding.instance
+      .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
   testWidgets('shows a loading state while the route request is pending',
       (tester) async {
     final request = Completer<AssignedRoute?>();
@@ -95,16 +105,92 @@ void main() {
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     );
   });
+
+  testWidgets('renders the current vehicle marker and allows recentering',
+      (tester) async {
+    await _pumpMapScreen(
+      tester,
+      repository: _FakeRouteRepository(() async => _routeWithValidPoints()),
+      tileProvider: _TestTileProvider(),
+      locationRepository: _FakeVehicleLocationRepository(
+        () async => const VehicleLocation(
+          vehicleId: 'BUS-7',
+          latitude: 13.0827,
+          longitude: 80.2707,
+          speed: 32.5,
+          timestamp: null,
+          status: VehicleLocationStatus.online,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vehicle status: online'), findsOneWidget);
+    expect(find.text('Speed: 32.5 km/h'), findsOneWidget);
+    expect(find.byTooltip('Recenter on vehicle'), findsOneWidget);
+    final markerLayers = tester.widgetList<MarkerLayer>(
+      find.byType(MarkerLayer),
+    );
+    expect(
+      markerLayers.expand((layer) => layer.markers).where(
+            (marker) =>
+                marker.key == const ValueKey('current-vehicle-location'),
+          ),
+      hasLength(1),
+    );
+
+    await tester.tap(find.byTooltip('Recenter on vehicle'));
+    await tester.pump();
+  });
+
+  testWidgets('moves the vehicle marker when location coordinates change',
+      (tester) async {
+    var requestCount = 0;
+    final container = await _pumpMapScreen(
+      tester,
+      repository: _FakeRouteRepository(() async => _routeWithValidPoints()),
+      tileProvider: _TestTileProvider(),
+      pollingInterval: const Duration(hours: 1),
+      locationRepository: _FakeVehicleLocationRepository(() async {
+        requestCount++;
+        return VehicleLocation(
+          vehicleId: 'BUS-7',
+          latitude: requestCount == 1 ? 13.0827 : 13.09,
+          longitude: 80.2707,
+          speed: null,
+          timestamp: DateTime.utc(2026, 3, 1),
+          status: VehicleLocationStatus.online,
+        );
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(_vehicleMarkerPoint(tester).latitude, 13.0827);
+
+    container.read(vehicleTrackingProvider.notifier).retry();
+    await tester.pump();
+
+    expect(requestCount, 2);
+    expect(_vehicleMarkerPoint(tester).latitude, 13.09);
+  });
 }
 
-Future<void> _pumpMapScreen(
+Future<ProviderContainer> _pumpMapScreen(
   WidgetTester tester, {
   required RouteRepository repository,
   TileProvider? tileProvider,
+  VehicleLocationRepository? locationRepository,
+  Duration pollingInterval = const Duration(hours: 1),
 }) async {
   final container = ProviderContainer(
     overrides: [
       routeRepositoryProvider.overrideWithValue(repository),
+      if (locationRepository != null) ...[
+        authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
+        vehicleLocationRepositoryProvider.overrideWithValue(locationRepository),
+        vehicleLocationPollingIntervalProvider.overrideWithValue(
+          pollingInterval,
+        ),
+      ],
     ],
   );
   addTearDown(container.dispose);
@@ -119,6 +205,20 @@ Future<void> _pumpMapScreen(
     ),
   );
   await tester.pump();
+  return container;
+}
+
+LatLng _vehicleMarkerPoint(WidgetTester tester) {
+  for (final layer in tester.widgetList<MarkerLayer>(
+    find.byType(MarkerLayer),
+  )) {
+    for (final marker in layer.markers) {
+      if (marker.key == const ValueKey('current-vehicle-location')) {
+        return marker.point;
+      }
+    }
+  }
+  throw StateError('The current vehicle marker is not present on the map.');
 }
 
 class _FakeRouteRepository implements RouteRepository {
@@ -128,6 +228,20 @@ class _FakeRouteRepository implements RouteRepository {
 
   @override
   Future<AssignedRoute?> getAssignedRoute() => _fetch();
+}
+
+class _FakeVehicleLocationRepository implements VehicleLocationRepository {
+  const _FakeVehicleLocationRepository(this._fetch);
+
+  final Future<VehicleLocation> Function() _fetch;
+
+  @override
+  Future<VehicleLocation> getCurrentLocation() => _fetch();
+}
+
+class _AuthenticatedAuthController extends AuthController {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.authenticated);
 }
 
 class _TestTileProvider extends TileProvider {
