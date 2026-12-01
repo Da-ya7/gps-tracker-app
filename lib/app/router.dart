@@ -9,6 +9,7 @@ import '../features/auth/presentation/session_error_screen.dart';
 import '../features/auth/presentation/session_loading_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/route/presentation/route_details_screen.dart';
+import '../features/route/presentation/route_map_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _AuthRouterRefresh();
@@ -70,6 +71,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/route-details',
         builder: (context, state) => const RouteDetailsScreen(),
+      ),
+      GoRoute(
+        path: '/route-map',
+        builder: (context, state) => const RouteMapScreen(),
       ),
     ],
   );

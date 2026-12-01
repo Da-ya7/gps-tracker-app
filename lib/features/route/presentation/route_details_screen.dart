@@ -187,6 +187,12 @@ class _RouteContent extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: () => context.push('/route-map'),
+          icon: const Icon(Icons.map_outlined),
+          label: const Text('View on map'),
+        ),
+        const SizedBox(height: 20),
         Text(
           'Coordinates are shown as returned by the route service.',
           style: textTheme.bodySmall?.copyWith(

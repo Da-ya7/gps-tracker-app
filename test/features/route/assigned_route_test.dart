@@ -60,4 +60,26 @@ void main() {
       ),
     );
   });
+
+  test('rejects null route coordinates instead of treating them as valid', () {
+    expect(
+      () => AssignedRoute.fromJson({
+        'id': 12,
+        'name': 'North Loop',
+        'description': null,
+        'start_name': 'Depot',
+        'end_name': 'Terminal',
+        'points': [
+          {'seq': 1, 'lat': null, 'lng': 80.0},
+        ],
+      }),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.kind,
+          'kind',
+          ApiFailureKind.unexpectedResponse,
+        ),
+      ),
+    );
+  });
 }

@@ -73,11 +73,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    router.go('/route-details');
-    await tester.pumpAndSettle();
+    for (final location in ['/route-details', '/route-map']) {
+      router.go(location);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('You are signed in.'), findsNothing);
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text('You are signed in.'), findsNothing);
+    }
   });
 }
 

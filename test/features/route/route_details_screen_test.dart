@@ -89,8 +89,7 @@ void main() {
     );
   });
 
-  testWidgets('shows an error and retries the route request',
-      (tester) async {
+  testWidgets('shows an error and retries the route request', (tester) async {
     var requestCount = 0;
     await _pumpRouteScreen(
       tester,
@@ -122,7 +121,7 @@ void main() {
         authControllerProvider.overrideWith(_SignedInController.new),
         vehicleRepositoryProvider.overrideWithValue(_FakeVehicleRepository()),
         routeRepositoryProvider.overrideWithValue(
-          _FakeRouteRepository(() async => _routeWithOrderedPoints()),
+          _FakeRouteRepository(() async => _routeWithoutPoints()),
         ),
       ],
     );
@@ -147,6 +146,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Assigned route details'), findsOneWidget);
     expect(find.text('North Loop'), findsOneWidget);
+
+    await tester.tap(find.text('View on map'));
+    await tester.pumpAndSettle();
+    expect(find.text('Assigned route map'), findsOneWidget);
+    expect(
+      find.text('This route has no valid coordinates to display.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Back to route details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Assigned route details'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back to dashboard'));
     await tester.pumpAndSettle();
@@ -217,4 +228,13 @@ AssignedRoute _routeWithOrderedPoints() => const AssignedRoute(
         AssignedRoutePoint(seq: 8, lat: 13.0827, lng: 80.2707),
         AssignedRoutePoint(seq: 2, lat: 13.09, lng: 80.28),
       ],
+    );
+
+AssignedRoute _routeWithoutPoints() => const AssignedRoute(
+      id: 12,
+      name: 'North Loop',
+      description: null,
+      startName: 'Depot',
+      endName: 'Terminal',
+      points: [],
     );
