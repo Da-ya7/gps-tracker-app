@@ -247,7 +247,7 @@ class _AuthenticatedAuthController extends AuthController {
 class _TestTileProvider extends TileProvider {
   static final _pixel = Uint8List.fromList(
     base64.decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rS8AAAAASUVORK5CYII=',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNQaPj/HwAFAgKfdqhGyQAAAABJRU5ErkJggg==',
     ),
   );
 

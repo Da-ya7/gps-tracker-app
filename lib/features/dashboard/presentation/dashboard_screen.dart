@@ -70,6 +70,12 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
+                  onPressed: () => context.push('/gps-history'),
+                  icon: const Icon(Icons.history),
+                  label: const Text('View GPS history'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
                   onPressed: authState.status == AuthStatus.loggingOut
                       ? null
                       : () => unawaited(
