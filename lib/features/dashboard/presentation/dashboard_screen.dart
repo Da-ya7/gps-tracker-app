@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/design/design.dart';
+import '../../../app/widgets/route_progress_card.dart';
 import '../../../app/widgets/trackline_components.dart';
 import '../../../app/widgets/trackline_shell.dart';
 import '../../../core/errors/api_exception.dart';
@@ -803,6 +804,16 @@ class _TelemetryPanelContent extends ConsumerWidget {
         AppSpacing.xl,
       ),
       children: [
+        RouteProgressCard(
+          routeProgress: location?.routeProgress,
+          isTracking: trackingState.isTracking,
+          status: location?.status,
+          isLoading: trackingState.isLoading,
+          routeName: route?.name,
+          startName: route?.startName,
+          endName: route?.endName,
+          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        ),
         vehicleState.when(
           loading: () => Semantics(
             label: 'Loading assigned vehicle',
@@ -886,10 +897,6 @@ class _TelemetryPanelContent extends ConsumerWidget {
         ],
         const SizedBox(height: AppSpacing.md),
         _SpeedHeroCard(state: trackingState),
-        if (route != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          _RouteProgressCard(route: route, location: location),
-        ],
         const SizedBox(height: AppSpacing.md),
         _QuickActionGrid(
           canRecenter: mapReady && (location?.hasCoordinates ?? false),
@@ -1248,140 +1255,6 @@ class _SpeedHeroCard extends StatelessWidget {
               child: const LinearProgressIndicator(minHeight: 4),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _RouteProgressCard extends StatelessWidget {
-  const _RouteProgressCard({
-    required this.route,
-    required this.location,
-  });
-
-  final AssignedRoute route;
-  final VehicleLocation? location;
-
-  double _estimateProgress() {
-    if (!(location?.hasCoordinates ?? false)) return 0;
-    return RouteMapData.fromRoute(route).progressAt(
-      LatLng(location!.latitude!, location!.longitude!),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final progress = _estimateProgress();
-    final percent = (progress * 100).round();
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.route_rounded,
-                size: 17,
-                color: colors.primary,
-                semanticLabel: 'Route progress',
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  route.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              Text(
-                location?.hasCoordinates ?? false
-                    ? '$percent% Corridor'
-                    : '${route.points.length} Stops',
-                style: AppTypography.telemetry(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: colors.secondary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: LinearProgressIndicator(
-              value: (location?.hasCoordinates ?? false) ? progress : 0,
-              minHeight: 7,
-              backgroundColor: colors.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation(colors.primary),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  color: colors.primary,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  route.startName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                ),
-              ),
-              Text(
-                'Origin',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs + 2),
-          Row(
-            children: [
-              Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  color: colors.secondary,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  route.endName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                ),
-              ),
-              Text(
-                'Dest.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
         ],
       ),
     );

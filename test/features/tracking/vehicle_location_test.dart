@@ -63,6 +63,112 @@ void main() {
         );
       }
     });
+
+    test('parses full route_progress object defensively', () {
+      final location = VehicleLocation.fromJson({
+        ..._locationJson(),
+        'route_progress': {
+          'percent': 62.4,
+          'distance_total_km': 14.82,
+          'distance_travelled_km': 9.25,
+          'distance_remaining_km': 5.57,
+          'avg_speed_kmh': 28.4,
+          'eta_seconds': 706,
+          'eta_at': '2026-12-02T06:44:10Z',
+          'off_route': false,
+          'distance_from_route_m': 18.2,
+          'arrived': false,
+        },
+      });
+
+      final progress = location.routeProgress;
+      expect(progress, isNotNull);
+      expect(progress!.percent, 62.4);
+      expect(progress.distanceTotalKm, 14.82);
+      expect(progress.distanceTravelledKm, 9.25);
+      expect(progress.distanceRemainingKm, 5.57);
+      expect(progress.avgSpeedKmh, 28.4);
+      expect(progress.etaSeconds, 706);
+      expect(progress.etaAt, DateTime.utc(2026, 12, 2, 6, 44, 10));
+      expect(progress.offRoute, isFalse);
+      expect(progress.distanceFromRouteM, 18.2);
+      expect(progress.arrived, isFalse);
+    });
+
+    test('parses partial route_progress object with ints and missing keys', () {
+      final location = VehicleLocation.fromJson({
+        ..._locationJson(),
+        'route_progress': {
+          'percent': 50,
+          'distance_remaining_km': 3,
+          'arrived': true,
+        },
+      });
+
+      final progress = location.routeProgress;
+      expect(progress, isNotNull);
+      expect(progress!.percent, 50.0);
+      expect(progress.distanceRemainingKm, 3.0);
+      expect(progress.arrived, isTrue);
+      expect(progress.distanceTotalKm, isNull);
+      expect(progress.distanceTravelledKm, isNull);
+      expect(progress.avgSpeedKmh, isNull);
+      expect(progress.etaSeconds, isNull);
+      expect(progress.etaAt, isNull);
+      expect(progress.offRoute, isNull);
+      expect(progress.distanceFromRouteM, isNull);
+    });
+
+    test('handles null, absent, and non-map route_progress without throwing',
+        () {
+      final absent = VehicleLocation.fromJson(_locationJson());
+      final explicitNull = VehicleLocation.fromJson({
+        ..._locationJson(),
+        'route_progress': null,
+      });
+      final wrongContainer = VehicleLocation.fromJson({
+        ..._locationJson(),
+        'route_progress': 'unexpected-string',
+      });
+
+      expect(absent.routeProgress, isNull);
+      expect(explicitNull.routeProgress, isNull);
+      expect(wrongContainer.routeProgress, isNull);
+      expect(RouteProgress.fromJson(null), const RouteProgress());
+      expect(RouteProgress.fromJson('not-a-map'), const RouteProgress());
+    });
+
+    test('ignores wrong types (strings/NaN) in route_progress without throwing',
+        () {
+      final location = VehicleLocation.fromJson({
+        ..._locationJson(),
+        'route_progress': {
+          'percent': '62.4',
+          'distance_total_km': '14.82',
+          'distance_travelled_km': true,
+          'distance_remaining_km': double.nan,
+          'avg_speed_kmh': '28.4',
+          'eta_seconds': '706',
+          'eta_at': 'not-a-valid-date',
+          'off_route': 'false',
+          'distance_from_route_m': '18.2',
+          'arrived': 'true',
+        },
+      });
+
+      final progress = location.routeProgress;
+      expect(progress, isNotNull);
+      expect(progress!.percent, isNull);
+      expect(progress.distanceTotalKm, isNull);
+      expect(progress.distanceTravelledKm, isNull);
+      expect(progress.distanceRemainingKm, isNull);
+      expect(progress.avgSpeedKmh, isNull);
+      expect(progress.etaSeconds, isNull);
+      expect(progress.etaAt, isNull);
+      expect(progress.offRoute, isNull);
+      expect(progress.distanceFromRouteM, isNull);
+      expect(progress.arrived, isNull);
+    });
   });
 
   test('requests the authenticated current-user location endpoint', () async {

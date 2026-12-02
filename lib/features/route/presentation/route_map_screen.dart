@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/design/design.dart';
+import '../../../app/widgets/route_progress_card.dart';
 import '../../../app/widgets/trackline_components.dart';
 import '../../../core/errors/api_exception.dart';
 import '../../../core/map/single_world_crs.dart';
@@ -340,6 +341,7 @@ class _RouteMapCanvasState extends State<_RouteMapCanvas> {
           builder: (context, ref, _) {
             final trackingState = ref.watch(vehicleTrackingProvider);
             return _VehicleTrackingPanel(
+              route: widget.route,
               state: trackingState,
               onToggleTracking: () {
                 final controller = ref.read(vehicleTrackingProvider.notifier);
@@ -569,11 +571,13 @@ class _MapControlButton extends StatelessWidget {
 
 class _VehicleTrackingPanel extends StatelessWidget {
   const _VehicleTrackingPanel({
+    required this.route,
     required this.state,
     required this.onToggleTracking,
     required this.onRetry,
   });
 
+  final AssignedRoute route;
   final VehicleTrackingState state;
   final VoidCallback onToggleTracking;
   final VoidCallback onRetry;
@@ -605,6 +609,14 @@ class _VehicleTrackingPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              RouteProgressCard(
+                routeProgress: location?.routeProgress,
+                isTracking: state.isTracking,
+                status: location?.status,
+                isLoading: state.isLoading,
+                routeName: route.name,
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              ),
               Row(
                 children: [
                   PulseDot(

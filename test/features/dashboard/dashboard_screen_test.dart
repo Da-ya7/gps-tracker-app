@@ -129,6 +129,76 @@ void main() {
       AuthStatus.unauthenticated,
     );
   });
+
+  testWidgets('renders RouteProgressCard cleanly on mobile and desktop',
+      (tester) async {
+    for (final width in const [360.0, 1440.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1.0;
+
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(_DashboardAuthController.new),
+          vehicleRepositoryProvider.overrideWithValue(
+            _FakeVehicleRepository(
+              () async => const AssignedVehicle(
+                id: 7,
+                code: 'BUS-7',
+                plate: 'ABC-123',
+              ),
+            ),
+          ),
+          routeRepositoryProvider.overrideWithValue(_EmptyRouteRepository()),
+          vehicleLocationRepositoryProvider.overrideWithValue(
+            _IdleLocationRepository(
+              location: VehicleLocation(
+                vehicleId: 'BUS-7',
+                latitude: 13.0827,
+                longitude: 80.2707,
+                speed: 28.4,
+                timestamp: DateTime.utc(2026, 12, 2, 6, 30),
+                status: VehicleLocationStatus.online,
+                routeProgress: RouteProgress(
+                  percent: 62.4,
+                  distanceTotalKm: 14.82,
+                  distanceTravelledKm: 9.25,
+                  distanceRemainingKm: 5.57,
+                  avgSpeedKmh: 28.4,
+                  etaSeconds: 480,
+                  etaAt: DateTime.utc(2026, 12, 2, 6, 44, 10),
+                  offRoute: false,
+                  distanceFromRouteM: 18.2,
+                  arrived: false,
+                ),
+              ),
+            ),
+          ),
+          vehicleLocationPollingIntervalProvider
+              .overrideWithValue(const Duration(hours: 1)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const DashboardScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('62%'), findsOneWidget);
+      expect(find.text('5.6 km left'), findsOneWidget);
+      expect(find.text('ETA 8 min'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 }
 
 Future<ProviderContainer> _pumpDashboard(
@@ -198,8 +268,14 @@ class _EmptyRouteRepository implements RouteRepository {
 }
 
 class _IdleLocationRepository implements VehicleLocationRepository {
+  _IdleLocationRepository({this.location});
+
+  final VehicleLocation? location;
+
   @override
-  Future<VehicleLocation> getCurrentLocation() async => const VehicleLocation(
+  Future<VehicleLocation> getCurrentLocation() async =>
+      location ??
+      const VehicleLocation(
         vehicleId: 'BUS-7',
         latitude: null,
         longitude: null,
