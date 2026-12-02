@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/design/design.dart';
 import '../../../app/widgets/trackline_components.dart';
 import '../application/auth_controller.dart';
 import '../application/auth_state.dart';
+import 'widgets/auth_hero_panel.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -53,9 +55,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             if (isDesktop) {
               return Row(
                 children: [
-                  Expanded(
+                  const Expanded(
                     flex: 5,
-                    child: _DesktopHeroPanel(colors: colors),
+                    child: AuthHeroPanel(),
                   ),
                   Expanded(
                     flex: 5,
@@ -115,7 +117,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           compactHeader: false,
                         ),
                         const SizedBox(height: AppSpacing.lg),
-                        const _ComplianceMetricsRow(),
+                        const AuthComplianceMetricsRow(),
                         const SizedBox(height: AppSpacing.lg),
                         Text(
                           'TrackLine Fleet Telematics',
@@ -351,99 +353,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: ErrorState(message: authState.message!),
               ),
             ],
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.xs,
+              children: [
+                Text(
+                  'New to TrackLine?',
+                  style: textTheme.bodyMedium,
+                ),
+                TextButton(
+                  key: const Key('create-account-link'),
+                  onPressed: isLoading
+                      ? null
+                      : () {
+                          ref
+                              .read(authControllerProvider.notifier)
+                              .clearMessage();
+                          context.go('/signup');
+                        },
+                  child: const Text('Create account'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DesktopHeroPanel extends StatelessWidget {
-  const _DesktopHeroPanel({required this.colors});
-
-  final AppColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        border: Border(right: BorderSide(color: colors.divider)),
-      ),
-      padding: const EdgeInsets.all(AppSpacing.xxxl),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const StatusBadge(
-                label: 'Dispatch Gateway',
-                tone: StatusBadgeTone.live,
-                semanticsLabel: 'Dispatch Gateway',
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              const TrackLineBrandMark(size: 64, showVerifiedBadge: true),
-              const SizedBox(height: AppSpacing.xl),
-              Text.rich(
-                TextSpan(
-                  style: textTheme.displayLarge,
-                  children: [
-                    const TextSpan(text: 'Know where your bus is.\n'),
-                    TextSpan(
-                      text: 'Right now.',
-                      style: TextStyle(color: colors.primaryContainer),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Real-time GPS tracking, assigned route progress, and historical playback engineered for fleet operations.',
-                style: textTheme.bodyLarge?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              const _ComplianceMetricsRow(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ComplianceMetricsRow extends StatelessWidget {
-  const _ComplianceMetricsRow();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: MetricTile(
-            label: 'Fleet Sync',
-            value: '5s Live',
-            icon: Icons.sensors_rounded,
-            iconColor: colors.primary,
-            backgroundColor: colors.surfaceContainerLow,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: MetricTile(
-            label: 'Session Auth',
-            value: 'Bearer TLS',
-            icon: Icons.security_rounded,
-            iconColor: colors.primary,
-            backgroundColor: colors.surfaceContainerLow,
-          ),
-        ),
-      ],
     );
   }
 }

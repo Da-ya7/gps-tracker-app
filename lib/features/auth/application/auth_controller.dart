@@ -99,16 +99,45 @@ class AuthController extends Notifier<AuthState> {
     required String email,
     required String password,
   }) async {
+    await _authenticateWith(
+      () => ref.read(authRepositoryProvider).login(
+            email: email.trim(),
+            password: password,
+          ),
+    );
+  }
+
+  Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    await _authenticateWith(
+      () => ref.read(authRepositoryProvider).register(
+            name: name.trim(),
+            email: email.trim(),
+            password: password,
+          ),
+    );
+  }
+
+  void clearMessage() {
+    if (state.message == null) return;
+    state = AuthState(
+      status: state.status,
+      currentUser: state.currentUser,
+    );
+  }
+
+  Future<void> _authenticateWith(
+    Future<LoginResponse> Function() authenticate,
+  ) async {
     if (state.status == AuthStatus.authenticating) return;
 
     state = const AuthState(status: AuthStatus.authenticating);
     var tokenSaved = false;
     try {
-      final LoginResponse response =
-          await ref.read(authRepositoryProvider).login(
-                email: email.trim(),
-                password: password,
-              );
+      final LoginResponse response = await authenticate();
       await ref.read(tokenStorageProvider).writeToken(response.accessToken);
       tokenSaved = true;
 

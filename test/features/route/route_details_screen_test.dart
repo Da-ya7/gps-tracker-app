@@ -12,6 +12,7 @@ import 'package:gps_tracker_app/features/dashboard/application/dashboard_provide
 import 'package:gps_tracker_app/features/route/application/route_providers.dart';
 import 'package:gps_tracker_app/features/route/data/assigned_route.dart';
 import 'package:gps_tracker_app/features/route/data/route_repository.dart';
+import 'package:gps_tracker_app/features/route/data/route_summary.dart';
 import 'package:gps_tracker_app/features/route/presentation/route_details_screen.dart';
 import 'package:gps_tracker_app/features/tracking/application/vehicle_tracking_provider.dart';
 import 'package:gps_tracker_app/features/tracking/data/vehicle_location.dart';
@@ -242,6 +243,13 @@ class _FakeRouteRepository implements RouteRepository {
 
   @override
   Future<AssignedRoute?> getAssignedRoute() => _fetch();
+
+  @override
+  Future<List<RouteSummary>> listRoutes() async => const [];
+
+  @override
+  Future<RouteSelectionResult> selectRoute(int routeId) async =>
+      const RouteSelectionResult();
 }
 
 class _FakeVehicleRepository implements VehicleRepository {

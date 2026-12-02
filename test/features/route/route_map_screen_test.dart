@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:gps_tracker_app/app/theme.dart';
+import 'package:gps_tracker_app/app/widgets/trackline_shell.dart';
 import 'package:gps_tracker_app/core/errors/api_exception.dart';
 import 'package:gps_tracker_app/core/map/single_world_crs.dart';
 import 'package:gps_tracker_app/features/auth/application/auth_controller.dart';
@@ -15,6 +16,7 @@ import 'package:gps_tracker_app/features/auth/application/auth_state.dart';
 import 'package:gps_tracker_app/features/route/application/route_providers.dart';
 import 'package:gps_tracker_app/features/route/data/assigned_route.dart';
 import 'package:gps_tracker_app/features/route/data/route_repository.dart';
+import 'package:gps_tracker_app/features/route/data/route_summary.dart';
 import 'package:gps_tracker_app/features/route/presentation/route_map_screen.dart';
 import 'package:gps_tracker_app/features/tracking/application/vehicle_tracking_provider.dart';
 import 'package:gps_tracker_app/features/tracking/data/vehicle_location.dart';
@@ -184,6 +186,67 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('compact phone viewport with shell and progress does not overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
+        routeRepositoryProvider.overrideWithValue(
+          _FakeRouteRepository(() async => _routeWithValidPoints()),
+        ),
+        vehicleLocationRepositoryProvider.overrideWithValue(
+          _FakeVehicleLocationRepository(
+            () async => VehicleLocation(
+              vehicleId: 'BUS-7',
+              latitude: 13.0827,
+              longitude: 80.2707,
+              speed: 22.4,
+              timestamp: DateTime.utc(2026, 12, 2, 10, 17),
+              status: VehicleLocationStatus.online,
+              routeProgress: RouteProgress(
+                percent: 23,
+                distanceRemainingKm: 4.5,
+                etaSeconds: 540,
+                etaAt: DateTime.utc(2026, 12, 2, 10, 26),
+                offRoute: false,
+                arrived: false,
+              ),
+            ),
+          ),
+        ),
+        vehicleLocationPollingIntervalProvider.overrideWithValue(
+          const Duration(hours: 1),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: TrackLineShell(
+            location: '/route-map',
+            child: RouteMapScreen(tileProvider: _TestTileProvider()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final mapRect = tester.getRect(find.byType(FlutterMap));
+    expect(mapRect.height, greaterThan(140));
+  });
 }
 
 Future<ProviderContainer> _pumpMapScreen(
@@ -240,6 +303,13 @@ class _FakeRouteRepository implements RouteRepository {
 
   @override
   Future<AssignedRoute?> getAssignedRoute() => _fetch();
+
+  @override
+  Future<List<RouteSummary>> listRoutes() async => const [];
+
+  @override
+  Future<RouteSelectionResult> selectRoute(int routeId) async =>
+      const RouteSelectionResult();
 }
 
 class _FakeVehicleLocationRepository implements VehicleLocationRepository {

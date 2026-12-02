@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -227,12 +229,21 @@ class _RouteMapCanvasState extends State<_RouteMapCanvas> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Stack(
-            children: [
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxHeight = constraints.maxHeight;
+        final hasFiniteHeight = maxHeight.isFinite && maxHeight > 0;
+        final minMapHeight = hasFiniteHeight ? math.min(200.0, maxHeight * 0.45) : 0.0;
+        final panelMaxHeight = hasFiniteHeight
+            ? math.max(140.0, maxHeight - minMapHeight)
+            : double.infinity;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
               FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
@@ -337,25 +348,30 @@ class _RouteMapCanvasState extends State<_RouteMapCanvas> {
             ],
           ),
         ),
-        Consumer(
-          builder: (context, ref, _) {
-            final trackingState = ref.watch(vehicleTrackingProvider);
-            return _VehicleTrackingPanel(
-              route: widget.route,
-              state: trackingState,
-              onToggleTracking: () {
-                final controller = ref.read(vehicleTrackingProvider.notifier);
-                if (trackingState.isTracking) {
-                  controller.stopTracking();
-                } else {
-                  controller.startTracking();
-                }
-              },
-              onRetry: () => ref.read(vehicleTrackingProvider.notifier).retry(),
-            );
-          },
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: panelMaxHeight),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final trackingState = ref.watch(vehicleTrackingProvider);
+              return _VehicleTrackingPanel(
+                route: widget.route,
+                state: trackingState,
+                onToggleTracking: () {
+                  final controller = ref.read(vehicleTrackingProvider.notifier);
+                  if (trackingState.isTracking) {
+                    controller.stopTracking();
+                  } else {
+                    controller.startTracking();
+                  }
+                },
+                onRetry: () => ref.read(vehicleTrackingProvider.notifier).retry(),
+              );
+            },
+          ),
         ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -601,14 +617,15 @@ class _VehicleTrackingPanel extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               RouteProgressCard(
                 routeProgress: location?.routeProgress,
                 isTracking: state.isTracking,
@@ -763,6 +780,7 @@ class _VehicleTrackingPanel extends StatelessWidget {
                 ),
               ],
             ],
+            ),
           ),
         ),
       ),

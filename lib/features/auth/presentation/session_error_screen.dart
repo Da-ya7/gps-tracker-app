@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/design/design.dart';
+import '../../../core/errors/api_exception.dart';
+import '../../route/application/route_providers.dart';
 import '../application/auth_controller.dart';
 import '../application/auth_state.dart';
 
@@ -15,8 +17,23 @@ class SessionErrorScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final authState = ref.watch(authControllerProvider);
-    final isRetrying = authState.status == AuthStatus.initializing;
+    final assignmentState = ref.watch(assignmentStatusProvider);
+    final isAssignmentError =
+        authState.isAuthenticated && assignmentState.hasError;
+    final isRetrying = authState.status == AuthStatus.initializing ||
+        (authState.isAuthenticated && assignmentState.isLoading);
     final textTheme = Theme.of(context).textTheme;
+
+    String errorMessage;
+    if (isAssignmentError) {
+      final err = assignmentState.error;
+      errorMessage = err is ApiException
+          ? err.message
+          : 'Could not verify your route assignment. Please try again.';
+    } else {
+      errorMessage =
+          authState.message ?? 'Check your connection and try again.';
+    }
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -57,8 +74,7 @@ class SessionErrorScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      authState.message ??
-                          'Check your connection and try again.',
+                      errorMessage,
                       textAlign: TextAlign.center,
                       style: textTheme.bodyMedium,
                     ),
@@ -68,11 +84,19 @@ class SessionErrorScreen extends ConsumerWidget {
                       child: FilledButton(
                         onPressed: isRetrying
                             ? null
-                            : () => unawaited(
+                            : () {
+                                if (authState.isAuthenticated) {
                                   ref
-                                      .read(authControllerProvider.notifier)
-                                      .restoreSession(),
-                                ),
+                                      .read(assignmentStatusProvider.notifier)
+                                      .retry();
+                                } else {
+                                  unawaited(
+                                    ref
+                                        .read(authControllerProvider.notifier)
+                                        .restoreSession(),
+                                  );
+                                }
+                              },
                         child: isRetrying
                             ? SizedBox(
                                 width: 20,
@@ -90,8 +114,22 @@ class SessionErrorScreen extends ConsumerWidget {
                     SizedBox(
                       height: AppSpacing.minTouchTarget,
                       child: OutlinedButton(
-                        onPressed: () => context.go('/login'),
-                        child: const Text('Go to login'),
+                        onPressed: () {
+                          if (authState.isAuthenticated) {
+                            unawaited(
+                              ref
+                                  .read(authControllerProvider.notifier)
+                                  .logout(),
+                            );
+                          } else {
+                            context.go('/login');
+                          }
+                        },
+                        child: Text(
+                          authState.isAuthenticated
+                              ? 'Log out'
+                              : 'Go to login',
+                        ),
                       ),
                     ),
                   ],

@@ -15,6 +15,7 @@ import 'package:gps_tracker_app/features/dashboard/application/dashboard_provide
 import 'package:gps_tracker_app/features/route/application/route_providers.dart';
 import 'package:gps_tracker_app/features/route/data/assigned_route.dart';
 import 'package:gps_tracker_app/features/route/data/route_repository.dart';
+import 'package:gps_tracker_app/features/route/data/route_summary.dart';
 import 'package:gps_tracker_app/features/tracking/application/vehicle_history_provider.dart';
 import 'package:gps_tracker_app/features/tracking/application/vehicle_tracking_provider.dart';
 import 'package:gps_tracker_app/features/tracking/data/gps_history_record.dart';
@@ -168,6 +169,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         authControllerProvider.overrideWith(_SignedInController.new),
+        assignmentStatusProvider.overrideWith(_AssignedStatusController.new),
         vehicleRepositoryProvider.overrideWithValue(_FakeVehicleRepository()),
         routeRepositoryProvider.overrideWithValue(_EmptyRouteRepository()),
         vehicleLocationRepositoryProvider
@@ -301,9 +303,21 @@ class _FakeVehicleRepository implements VehicleRepository {
       const AssignedVehicle(id: 7, code: 'BUS-7', plate: 'ABC-123');
 }
 
+class _AssignedStatusController extends AssignmentStatusController {
+  @override
+  bool build() => true;
+}
+
 class _EmptyRouteRepository implements RouteRepository {
   @override
   Future<AssignedRoute?> getAssignedRoute() async => null;
+
+  @override
+  Future<List<RouteSummary>> listRoutes() async => const [];
+
+  @override
+  Future<RouteSelectionResult> selectRoute(int routeId) async =>
+      const RouteSelectionResult();
 }
 
 class _IdleLocationRepository implements VehicleLocationRepository {

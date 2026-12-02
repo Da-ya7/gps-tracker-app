@@ -5,6 +5,8 @@ enum ApiFailureKind {
   invalidSession,
   inactiveAccount,
   validation,
+  conflict,
+  rateLimited,
   server,
   connection,
   timeout,

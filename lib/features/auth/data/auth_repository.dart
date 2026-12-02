@@ -32,6 +32,51 @@ class AuthRepository {
     }
   }
 
+  Future<LoginResponse> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _dio.post<Object?>(
+        '/api/v1/auth/register',
+        data: {
+          'name': name,
+          'email': email,
+          'password': password,
+        },
+      );
+
+      return LoginResponse.fromJson(response.data);
+    } on DioException catch (exception) {
+      final error = exception.error;
+      if (error is TokenStorageException) throw error;
+      final statusCode = exception.response?.statusCode;
+      if (statusCode == 409) {
+        throw const ApiException(
+          kind: ApiFailureKind.conflict,
+          message: 'This email is already registered',
+          statusCode: 409,
+        );
+      }
+      if (statusCode == 422) {
+        throw const ApiException(
+          kind: ApiFailureKind.validation,
+          message: 'Please check your name, email, and password and try again.',
+          statusCode: 422,
+        );
+      }
+      if (statusCode == 429) {
+        throw const ApiException(
+          kind: ApiFailureKind.rateLimited,
+          message: 'Too many attempts, try again in a minute',
+          statusCode: 429,
+        );
+      }
+      throw ApiException.fromDioException(exception);
+    }
+  }
+
   Future<CurrentUser> getCurrentUser() async {
     try {
       final response = await _dio.get<Object?>(
