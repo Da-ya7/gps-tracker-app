@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1265,27 +1264,10 @@ class _RouteProgressCard extends StatelessWidget {
   final VehicleLocation? location;
 
   double _estimateProgress() {
-    final points = route.points;
-    if (points.length < 2 || !(location?.hasCoordinates ?? false)) return 0;
-
-    final current = LatLng(location!.latitude!, location!.longitude!);
-    const distance = Distance();
-    var nearestIndex = 0;
-    var minMeters = double.infinity;
-
-    for (var i = 0; i < points.length; i++) {
-      final p = points[i];
-      if (!p.lat.isFinite || !p.lng.isFinite) continue;
-      final candidate = LatLng(p.lat, p.lng);
-      if (!candidate.isValid) continue;
-      final meters = distance.as(LengthUnit.Meter, current, candidate);
-      if (meters < minMeters) {
-        minMeters = meters;
-        nearestIndex = i;
-      }
-    }
-
-    return math.max(0.05, nearestIndex / (points.length - 1));
+    if (!(location?.hasCoordinates ?? false)) return 0;
+    return RouteMapData.fromRoute(route).progressAt(
+      LatLng(location!.latitude!, location!.longitude!),
+    );
   }
 
   @override

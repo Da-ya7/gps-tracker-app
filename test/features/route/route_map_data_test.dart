@@ -77,4 +77,44 @@ void main() {
     expect(mapData.points, isEmpty);
     expect(mapData.polylinePoints, isEmpty);
   });
+
+  test('estimates progress continuously between route waypoints', () {
+    const route = AssignedRoute(
+      id: 12,
+      name: 'North Loop',
+      description: null,
+      startName: 'Depot',
+      endName: 'Terminal',
+      points: [
+        AssignedRoutePoint(seq: 1, lat: 13.0, lng: 80.0),
+        AssignedRoutePoint(seq: 2, lat: 13.0, lng: 80.01),
+        AssignedRoutePoint(seq: 3, lat: 13.0, lng: 80.02),
+      ],
+    );
+
+    final progress = RouteMapData.fromRoute(route).progressAt(
+      const LatLng(13.0, 80.015),
+    );
+
+    expect(progress, closeTo(0.75, 0.001));
+  });
+
+  test('returns zero progress when the route has no usable segments', () {
+    const route = AssignedRoute(
+      id: 12,
+      name: 'North Loop',
+      description: null,
+      startName: 'Depot',
+      endName: 'Terminal',
+      points: [
+        AssignedRoutePoint(seq: 1, lat: 13.0, lng: 80.0),
+        AssignedRoutePoint(seq: 2, lat: 13.0, lng: 80.0),
+      ],
+    );
+
+    expect(
+      RouteMapData.fromRoute(route).progressAt(const LatLng(13.0, 80.0)),
+      0,
+    );
+  });
 }

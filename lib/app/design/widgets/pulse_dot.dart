@@ -23,7 +23,7 @@ class PulseDot extends StatefulWidget {
 }
 
 class _PulseDotState extends State<PulseDot>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   AnimationController? _controller;
 
   bool get _isWidgetTest =>

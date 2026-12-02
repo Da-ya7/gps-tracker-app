@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:latlong2/latlong.dart';
 
 import '../data/assigned_route.dart';
@@ -61,4 +63,65 @@ class RouteMapData {
   List<LatLng> get polylinePoints => points.length < 2
       ? const []
       : List.unmodifiable(points.map((point) => point.location));
+
+  double progressAt(LatLng location) {
+    if (points.length < 2 || !location.isValid) return 0;
+
+    const distance = Distance();
+    final segmentLengths = <double>[];
+    var totalLength = 0.0;
+    for (var index = 0; index < points.length - 1; index++) {
+      final length = distance.as(
+        LengthUnit.Meter,
+        points[index].location,
+        points[index + 1].location,
+      );
+      segmentLengths.add(length);
+      totalLength += length;
+    }
+    if (totalLength == 0) return 0;
+
+    var traversedLength = 0.0;
+    var closestDistance = double.infinity;
+    var progress = 0.0;
+    for (var index = 0; index < points.length - 1; index++) {
+      final start = points[index].location;
+      final end = points[index + 1].location;
+      final referenceLatitude =
+          (location.latitude + start.latitude + end.latitude) * math.pi / 540;
+      final startX = start.longitude * math.cos(referenceLatitude);
+      final startY = start.latitude;
+      final segmentX =
+          (end.longitude - start.longitude) * math.cos(referenceLatitude);
+      final segmentY = end.latitude - start.latitude;
+      final locationX = location.longitude * math.cos(referenceLatitude);
+      final locationY = location.latitude;
+      final segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+      final fraction = segmentLengthSquared == 0
+          ? 0.0
+          : (((locationX - startX) * segmentX +
+                      (locationY - startY) * segmentY) /
+                  segmentLengthSquared)
+              .clamp(0.0, 1.0)
+              .toDouble();
+      final projectedLocation = LatLng(
+        start.latitude + (end.latitude - start.latitude) * fraction,
+        start.longitude + (end.longitude - start.longitude) * fraction,
+      );
+      final distanceFromRoute = distance.as(
+        LengthUnit.Meter,
+        location,
+        projectedLocation,
+      );
+
+      if (distanceFromRoute < closestDistance) {
+        closestDistance = distanceFromRoute;
+        progress =
+            (traversedLength + segmentLengths[index] * fraction) / totalLength;
+      }
+      traversedLength += segmentLengths[index];
+    }
+
+    return progress.clamp(0.0, 1.0).toDouble();
+  }
 }
